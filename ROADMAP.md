@@ -74,3 +74,22 @@ The frontend (`lib/notifications.ts`) reads `/notifications/stream` with `authed
 3. **Auto-deactivate recurring templates that keep failing**, and notify their creator
 4. **Frontend component tests** (jsdom + React Testing Library), starting with `AddExpenseForm` and `ItemizedExpenseEntry`
 5. **Refresh-token reuse detection**: revoke the whole token family when a rotated token is replayed
+
+---
+
+## Planned features (after "Next up")
+
+Agreed 2026-10-29. Build in this order, and only after the current work is finished.
+
+**Step 0, before any feature below: rename the app and switch to LKR.** This was deliberately postponed. Confirm the new name and the currency decision first.
+- **Name:** change the user-visible name in `app/layout.tsx` (page title), `components/AuthCard.tsx`, `components/NavBar.tsx`, `README.md` and this file. The Java package `com.splitwise` and the folder names can stay.
+- **LKR:** add `LKR` to the `Currency` enum (it's stored as `VARCHAR`, so no migration is needed just to add a value) and to `SUPPORTED_CURRENCIES` in `lib/currency.ts`. Decide whether LKR becomes the default instead of INR. The default is set in `Group.java`, `lib/currency.ts` (`DEFAULT_CURRENCY`), the dashboard's create-group form (`app/page.tsx`), and the column default from `V2__add_group_currency.sql`. Changing the column default would need a `V5` migration. Existing INR groups stay INR.
+
+| # | Feature | What it involves | Effort |
+|---|---|---|---|
+| 1 | **Live bill-splitting at the table** | One person enters the bill; others open a link and tap the items they had; shares update live for everyone. Builds on itemized entry (`lib/itemizedSplit.ts`) and SSE. Needs a "draft bill" stored server-side and new SSE event types. | M |
+| 2 | **Income-fair splits** | A weight per member (e.g. 60/40), saved per group and applied as a split option. A new split type or a preset on top of `PERCENTAGE`. Needs a migration for the weights. | S |
+| 3 | **Who-owes-whom diagram** | A graph of the group's debts before and after simplification, drawn from `/balances` and `/settlements/suggestions`. Frontend only. | S–M |
+| 4 | **Confirm or dispute an expense** | Participants mark an expense "looks right" or "dispute". Disputed amounts show as pending and are excluded from (or flagged in) balances and settle-up suggestions. Touches `ExpenseService.computeBalances`; needs a migration and tests. | M |
+| 5 | **Edit history and undo** | Record who changed what on each expense; restore deleted expenses. Needs an audit table (migration) and soft delete, and balances must ignore deleted rows. | M |
+| 6 | **Password reset** | "Forgot password" by email link, with a single-use, expiring, hashed reset token. **Needs an email provider (SMTP or a service), which the app doesn't have yet.** Choose one before starting. Revoke all refresh tokens when a password is reset. | M |
