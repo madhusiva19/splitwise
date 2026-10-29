@@ -14,6 +14,9 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -73,17 +76,126 @@ class RateLimitFilterTest {
         verify(response, org.mockito.Mockito.never()).setStatus(429);
     }
 
+    // ---- X-Forwarded-For handling ----
+
     @Test
-    void prefersXForwardedForOverRemoteAddrWhenPresent() throws Exception {
-        when(request.getHeader("X-Forwarded-For")).thenReturn("203.0.113.7, 10.0.0.1");
+    void ignoresXForwardedForWhenNoTrustedProxiesConfigured() throws Exception {
+        // A direct client rotating the header on every request must still be limited by its
+        // real connection address. lenient(): the header should never even be read here.
+        when(request.getRemoteAddr()).thenReturn("198.51.100.9");
+        lenient().when(request.getHeader("X-Forwarded-For")).thenReturn("1.1.1.1", "2.2.2.2", "3.3.3.3");
         when(response.getWriter()).thenReturn(new PrintWriter(new StringWriter()));
 
         filter.doFilterInternal(request, response, filterChain);
         filter.doFilterInternal(request, response, filterChain);
         filter.doFilterInternal(request, response, filterChain);
 
-        // Same forwarded client on all three calls -> third one should be blocked.
         verify(filterChain, times(2)).doFilter(request, response);
         verify(response).setStatus(429);
+        verify(request, never()).getHeader("X-Forwarded-For");
+    }
+
+    @Test
+    void ignoresXForwardedForFromUntrustedPeer() throws Exception {
+        filter.setTrustedProxies("10.0.0.1");
+        when(request.getRemoteAddr()).thenReturn("198.51.100.9"); // not the proxy
+        lenient().when(request.getHeader("X-Forwarded-For")).thenReturn("1.1.1.1", "2.2.2.2", "3.3.3.3");
+        when(response.getWriter()).thenReturn(new PrintWriter(new StringWriter()));
+
+        filter.doFilterInternal(request, response, filterChain);
+        filter.doFilterInternal(request, response, filterChain);
+        filter.doFilterInternal(request, response, filterChain);
+
+        verify(filterChain, times(2)).doFilter(request, response);
+        verify(response).setStatus(429);
+    }
+
+    @Test
+    void behindTrustedProxy_keysByForwardedClient() throws Exception {
+        filter.setTrustedProxies("10.0.0.1");
+        when(request.getRemoteAddr()).thenReturn("10.0.0.1");
+        when(request.getHeader("X-Forwarded-For")).thenReturn("203.0.113.7", "203.0.113.7", "203.0.113.8");
+
+        filter.doFilterInternal(request, response, filterChain);
+        filter.doFilterInternal(request, response, filterChain);
+        filter.doFilterInternal(request, response, filterChain);
+
+        // Two calls from .7 and one from .8 — distinct clients behind the same proxy, none blocked.
+        verify(filterChain, times(3)).doFilter(request, response);
+        verify(response, never()).setStatus(429);
+    }
+
+    @Test
+    void behindTrustedProxy_spoofedLeftmostEntriesAreIgnored() throws Exception {
+        // The client prepends a different fake IP each time; the proxy appends the real one.
+        filter.setTrustedProxies("10.0.0.1");
+        when(request.getRemoteAddr()).thenReturn("10.0.0.1");
+        when(request.getHeader("X-Forwarded-For"))
+                .thenReturn("1.1.1.1, 203.0.113.7", "2.2.2.2, 203.0.113.7", "3.3.3.3, 203.0.113.7");
+        when(response.getWriter()).thenReturn(new PrintWriter(new StringWriter()));
+
+        filter.doFilterInternal(request, response, filterChain);
+        filter.doFilterInternal(request, response, filterChain);
+        filter.doFilterInternal(request, response, filterChain);
+
+        verify(filterChain, times(2)).doFilter(request, response);
+        verify(response).setStatus(429);
+    }
+
+    @Test
+    void behindTrustedProxyChain_skipsTrustedHopsMatchedByCidr() throws Exception {
+        // client -> CDN edge (10.1.2.3) -> load balancer (10.0.0.1) -> app
+        filter.setTrustedProxies("10.0.0.0/8");
+        when(request.getRemoteAddr()).thenReturn("10.0.0.1");
+        when(request.getHeader("X-Forwarded-For"))
+                .thenReturn("203.0.113.7, 10.1.2.3", "9.9.9.9, 203.0.113.7, 10.1.2.3", "203.0.113.7, 10.1.2.3");
+        when(response.getWriter()).thenReturn(new PrintWriter(new StringWriter()));
+
+        filter.doFilterInternal(request, response, filterChain);
+        filter.doFilterInternal(request, response, filterChain);
+        filter.doFilterInternal(request, response, filterChain);
+
+        // All three resolve to 203.0.113.7 (the spoofed 9.9.9.9 is left of it) -> third blocked.
+        verify(filterChain, times(2)).doFilter(request, response);
+        verify(response).setStatus(429);
+    }
+
+    @Test
+    void behindTrustedProxy_nonIpHopIsUsedAsKeyWithoutBeingTrusted() throws Exception {
+        filter.setTrustedProxies("10.0.0.1");
+        when(request.getRemoteAddr()).thenReturn("10.0.0.1");
+        when(request.getHeader("X-Forwarded-For")).thenReturn("unknown", "unknown", "unknown");
+        when(response.getWriter()).thenReturn(new PrintWriter(new StringWriter()));
+
+        filter.doFilterInternal(request, response, filterChain);
+        filter.doFilterInternal(request, response, filterChain);
+        filter.doFilterInternal(request, response, filterChain);
+
+        verify(filterChain, times(2)).doFilter(request, response);
+        verify(response).setStatus(429);
+    }
+
+    @Test
+    void behindTrustedProxy_missingHeaderFallsBackToRemoteAddr() throws Exception {
+        filter.setTrustedProxies("10.0.0.1");
+        when(request.getRemoteAddr()).thenReturn("10.0.0.1");
+        when(response.getWriter()).thenReturn(new PrintWriter(new StringWriter()));
+
+        filter.doFilterInternal(request, response, filterChain);
+        filter.doFilterInternal(request, response, filterChain);
+        filter.doFilterInternal(request, response, filterChain);
+
+        verify(filterChain, times(2)).doFilter(request, response);
+        verify(response).setStatus(429);
+    }
+
+    @Test
+    void setTrustedProxies_acceptsBlankAndIpv6AndRejectsHostnames() {
+        filter.setTrustedProxies("");
+        filter.setTrustedProxies(" 10.0.0.1 , 192.168.0.0/16, ::1 ");
+
+        assertThatThrownBy(() -> filter.setTrustedProxies("proxy.example.com"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("proxy.example.com");
     }
 }

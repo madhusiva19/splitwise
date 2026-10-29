@@ -8,6 +8,7 @@ import com.splitwise.entity.RecurrenceFrequency;
 import com.splitwise.entity.RecurringExpenseTemplate;
 import com.splitwise.entity.SplitType;
 import com.splitwise.entity.User;
+import com.splitwise.exception.BadRequestException;
 import com.splitwise.repository.GroupMemberRepository;
 import com.splitwise.repository.GroupRepository;
 import com.splitwise.repository.RecurringExpenseTemplateRepository;
@@ -20,17 +21,23 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.springframework.transaction.support.TransactionCallback;
+import org.springframework.transaction.support.TransactionOperations;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -40,6 +47,8 @@ import static org.mockito.Mockito.when;
 // Pure unit tests (Mockito-mocked collaborators, no Spring context, no DB). The "is it due?"
 // filter lives in the repository query (findByActiveTrueAndNextRunAtBefore), so these tests
 // control which templates come back as due and verify what the service does with them.
+// TransactionOperations is mocked to run each callback inline, so "one transaction per template"
+// shows up as one execute() call per template, and a rollback as the callback throwing.
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class RecurringExpenseServiceTest {
@@ -49,6 +58,7 @@ class RecurringExpenseServiceTest {
     @Mock private GroupMemberRepository groupMemberRepository;
     @Mock private ExpenseService expenseService;
     @Mock private NotificationService notificationService;
+    @Mock private TransactionOperations transactionOperations;
 
     @InjectMocks
     private RecurringExpenseService recurringExpenseService;
@@ -67,6 +77,8 @@ class RecurringExpenseServiceTest {
 
         when(recurringExpenseTemplateRepository.save(any(RecurringExpenseTemplate.class)))
                 .thenAnswer(inv -> inv.getArgument(0));
+        doAnswer(inv -> inv.<TransactionCallback<?>>getArgument(0).doInTransaction(null))
+                .when(transactionOperations).execute(any());
     }
 
     private RecurringExpenseTemplate template(String id, RecurrenceFrequency frequency, Instant nextRunAt) {
@@ -86,9 +98,18 @@ class RecurringExpenseServiceTest {
                 .build();
     }
 
+    // The service re-loads each template by id inside its own transaction, so both the due-query
+    // and findById need to hand back the same instances.
     private void dueTemplates(RecurringExpenseTemplate... templates) {
         when(recurringExpenseTemplateRepository.findByActiveTrueAndNextRunAtBefore(any(Instant.class)))
                 .thenReturn(List.of(templates));
+        for (RecurringExpenseTemplate t : templates) {
+            when(recurringExpenseTemplateRepository.findById(t.getId())).thenReturn(Optional.of(t));
+        }
+    }
+
+    private static CreateExpenseRequest forTemplate(String id) {
+        return argThat(req -> req != null && req.description().equals("Rent " + id));
     }
 
     @Test
@@ -110,7 +131,7 @@ class RecurringExpenseServiceTest {
 
         verify(recurringExpenseTemplateRepository).save(rent);
         assertThat(rent.getNextRunAt()).isAfter(Instant.now());
-        assertThat(rent.getNextRunAt()).isEqualTo(nextRunAt.atZone(java.time.ZoneOffset.UTC).plusMonths(1).toInstant());
+        assertThat(rent.getNextRunAt()).isEqualTo(nextRunAt.atZone(ZoneOffset.UTC).plusMonths(1).toInstant());
     }
 
     @Test
@@ -123,6 +144,8 @@ class RecurringExpenseServiceTest {
 
         assertThat(weekly.getNextRunAt()).isEqualTo(Instant.parse("2025-03-10T09:00:00Z"));
     }
+
+    // ---- monthly day-of-month handling ----
 
     @Test
     void processDueTemplates_monthlyOn31stRollsToLastDayOfShorterMonth() {
@@ -137,6 +160,34 @@ class RecurringExpenseServiceTest {
         assertThat(janToLeapFeb.getNextRunAt()).isEqualTo(Instant.parse("2024-02-29T09:00:00Z"));
         assertThat(marToApr.getNextRunAt()).isEqualTo(Instant.parse("2025-04-30T09:00:00Z"));
     }
+
+    @Test
+    void processDueTemplates_monthlyReturnsToAnchorDayAfterShortMonth() {
+        // Created on Dec 31 -> first run Jan 31 -> Feb 28 -> must go back to Mar 31, not stick on the 28th.
+        RecurringExpenseTemplate rent = template("t1", RecurrenceFrequency.MONTHLY, Instant.parse("2025-02-28T09:00:00Z"));
+        rent.setCreatedAt(Instant.parse("2024-12-31T09:00:00Z"));
+        dueTemplates(rent);
+
+        recurringExpenseService.processDueTemplates();
+
+        assertThat(rent.getNextRunAt()).isEqualTo(Instant.parse("2025-03-31T09:00:00Z"));
+    }
+
+    @Test
+    void processDueTemplates_monthlyAnchorOn30thHandlesFebruaryAndReturns() {
+        RecurringExpenseTemplate jan = template("t1", RecurrenceFrequency.MONTHLY, Instant.parse("2025-01-30T09:00:00Z"));
+        RecurringExpenseTemplate feb = template("t2", RecurrenceFrequency.MONTHLY, Instant.parse("2025-02-28T09:00:00Z"));
+        jan.setCreatedAt(Instant.parse("2024-12-30T09:00:00Z"));
+        feb.setCreatedAt(Instant.parse("2024-12-30T09:00:00Z"));
+        dueTemplates(jan, feb);
+
+        recurringExpenseService.processDueTemplates();
+
+        assertThat(jan.getNextRunAt()).isEqualTo(Instant.parse("2025-02-28T09:00:00Z"));
+        assertThat(feb.getNextRunAt()).isEqualTo(Instant.parse("2025-03-30T09:00:00Z"));
+    }
+
+    // ---- which templates run ----
 
     @Test
     void processDueTemplates_skipsTemplatesNotYetDue() {
@@ -155,6 +206,70 @@ class RecurringExpenseServiceTest {
     }
 
     @Test
+    void processDueTemplates_skipsTemplateDeactivatedAfterTheDueQuery() {
+        RecurringExpenseTemplate rent = template("t1", RecurrenceFrequency.WEEKLY, Instant.parse("2025-03-03T09:00:00Z"));
+        dueTemplates(rent);
+        rent.setActive(false); // the re-load inside the transaction now sees it inactive
+
+        recurringExpenseService.processDueTemplates();
+
+        verify(expenseService, never()).createExpense(anyString(), anyString(), any());
+        verify(recurringExpenseTemplateRepository, never()).save(any());
+        verify(notificationService, never()).notify(anyString(), any(), anyString(), anyString());
+    }
+
+    // ---- failure isolation ----
+
+    @Test
+    void processDueTemplates_runsEachTemplateInItsOwnTransaction() {
+        dueTemplates(
+                template("t1", RecurrenceFrequency.WEEKLY, Instant.parse("2025-03-03T09:00:00Z")),
+                template("t2", RecurrenceFrequency.WEEKLY, Instant.parse("2025-03-04T09:00:00Z")),
+                template("t3", RecurrenceFrequency.WEEKLY, Instant.parse("2025-03-05T09:00:00Z")));
+
+        recurringExpenseService.processDueTemplates();
+
+        verify(transactionOperations, times(3)).execute(any());
+    }
+
+    @Test
+    void processDueTemplates_expenseFailureOnOneTemplateDoesNotStopTheOthers() {
+        RecurringExpenseTemplate first = template("t1", RecurrenceFrequency.WEEKLY, Instant.parse("2025-03-03T09:00:00Z"));
+        RecurringExpenseTemplate broken = template("t2", RecurrenceFrequency.WEEKLY, Instant.parse("2025-03-04T09:00:00Z"));
+        RecurringExpenseTemplate last = template("t3", RecurrenceFrequency.WEEKLY, Instant.parse("2025-03-05T09:00:00Z"));
+        dueTemplates(first, broken, last);
+        when(expenseService.createExpense(eq(GROUP_ID), eq(payer.getId()), forTemplate("t2")))
+                .thenThrow(new BadRequestException("User participant is not a member of this group"));
+
+        recurringExpenseService.processDueTemplates();
+
+        verify(expenseService, times(3)).createExpense(eq(GROUP_ID), eq(payer.getId()), any());
+        assertThat(first.getNextRunAt()).isEqualTo(Instant.parse("2025-03-10T09:00:00Z"));
+        assertThat(last.getNextRunAt()).isEqualTo(Instant.parse("2025-03-12T09:00:00Z"));
+        // The failed one is left due, so the next run retries it.
+        assertThat(broken.getNextRunAt()).isEqualTo(Instant.parse("2025-03-04T09:00:00Z"));
+        verify(recurringExpenseTemplateRepository, never()).save(broken);
+        // ...and only the two that succeeded notify anyone.
+        verify(notificationService, times(2)).notify(eq(participant.getId()), eq(NotificationType.RECURRING_EXPENSE_CREATED), anyString(), eq(GROUP_ID));
+    }
+
+    @Test
+    void processDueTemplates_noNotificationWhenTheTransactionRollsBack() {
+        // Expense created, but advancing the template fails -> the whole template rolls back, so
+        // nobody should be told about an expense that no longer exists.
+        RecurringExpenseTemplate rent = template("t1", RecurrenceFrequency.WEEKLY, Instant.parse("2025-03-03T09:00:00Z"));
+        dueTemplates(rent);
+        when(recurringExpenseTemplateRepository.save(rent)).thenThrow(new RuntimeException("connection reset"));
+
+        recurringExpenseService.processDueTemplates();
+
+        verify(expenseService).createExpense(eq(GROUP_ID), eq(payer.getId()), any());
+        verify(notificationService, never()).notify(anyString(), any(), anyString(), anyString());
+    }
+
+    // ---- notifications ----
+
+    @Test
     void processDueTemplates_notifiesNonPayerParticipantsOnly() {
         dueTemplates(template("t1", RecurrenceFrequency.WEEKLY, Instant.parse("2025-03-03T09:00:00Z")));
 
@@ -166,8 +281,6 @@ class RecurringExpenseServiceTest {
 
     @Test
     void processDueTemplates_notificationFailureDoesNotStopProcessing() {
-        // Notification failures are caught per template; expense creation failures are not
-        // (they propagate and abort the whole run), so only the former is asserted here.
         RecurringExpenseTemplate first = template("t1", RecurrenceFrequency.WEEKLY, Instant.parse("2025-03-03T09:00:00Z"));
         RecurringExpenseTemplate second = template("t2", RecurrenceFrequency.WEEKLY, Instant.parse("2025-03-04T09:00:00Z"));
         dueTemplates(first, second);

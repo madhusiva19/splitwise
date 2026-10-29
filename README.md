@@ -27,7 +27,7 @@ Track shared expenses in a group, see who owes whom, and settle up in as few pay
 - Itemized entry: enter a receipt's line items and tick who had each one. The frontend turns this into an `EXACT` split, doing the math in integer cents.
 - Receipts: attach one image per expense (JPEG, PNG, WebP or GIF, up to 5 MB, stored in Postgres). Any group member can view, replace or delete it.
 - Categories: each expense has a category, with a per-category spending breakdown chart and month-over-month trend insights
-- Recurring expenses: weekly or monthly templates. An hourly job creates the due expenses. Only the template's creator can deactivate it.
+- Recurring expenses: weekly or monthly templates. An hourly job creates the due expenses, each template in its own transaction, so one failing template is retried next run without blocking the rest. Monthly templates keep their original day of the month (a template created on the 31st runs on the last day of shorter months, then back on the 31st). Only the template's creator can deactivate it.
 - Only the payer can edit or delete an expense
 
 **Balances and settlements**
@@ -46,7 +46,7 @@ Track shared expenses in a group, see who owes whom, and settle up in as few pay
 - CSV export of balances
 - Dark mode, saved in `localStorage` and applied before the page renders
 - Per-group activity feed
-- Rate limiting on `/api/auth/**`, per client IP (`X-Forwarded-For` if present). Over the limit returns HTTP 429.
+- Rate limiting on `/api/auth/**`, per client IP. Over the limit returns HTTP 429. `X-Forwarded-For` is used only when the request comes from a configured trusted proxy (`AUTH_RATE_LIMIT_TRUSTED_PROXIES`). The filter reads the header right to left, so client-supplied entries can't spoof the address.
 
 ## Architecture
 
@@ -139,6 +139,7 @@ Backend (read by `backend/src/main/resources/application.yml`):
 | `CORS_ALLOWED_ORIGINS` | No | `http://localhost:3000` | Comma-separated origins allowed to call the API |
 | `AUTH_RATE_LIMIT_MAX_REQUESTS` | No | `10` | Requests per window per IP on `/api/auth/**` |
 | `AUTH_RATE_LIMIT_WINDOW_SECONDS` | No | `60` | Length of the rate-limit window in seconds |
+| `AUTH_RATE_LIMIT_TRUSTED_PROXIES` | No | empty | Comma-separated IPs or CIDR ranges of reverse proxies allowed to set `X-Forwarded-For`. Empty means the header is ignored. |
 | `SETTLE_UP_DIGEST_CRON` | No | `0 0 9 * * *` | Spring cron for the settle-up digest job (daily at 09:00) |
 | `SETTLE_UP_DIGEST_STALE_AFTER_DAYS` | No | `3` | Days without group activity before debtors get a nudge |
 
