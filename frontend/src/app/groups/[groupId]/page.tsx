@@ -13,6 +13,7 @@ import BalancesTab from "@/components/group/BalancesTab";
 import SettleTab from "@/components/group/SettleTab";
 import RecurringTab from "@/components/group/RecurringTab";
 import { getGroup, GroupResponse } from "@/lib/groups";
+import { getCurrentUser } from "@/lib/auth";
 import { CurrencyContext } from "@/lib/currency";
 import {
   listExpenses,
@@ -52,13 +53,18 @@ export default function GroupDetailPage() {
   const [currentUserId, setCurrentUserId] = useState("");
 
   useEffect(() => {
-    const accessToken = localStorage.getItem("accessToken");
-    if (!accessToken) {
-      router.replace("/login");
-      return;
-    }
-    setCurrentUserId(localStorage.getItem("userId") ?? "");
-    if (groupId) loadAll();
+    // Who-am-I first, so a logged-out visit redirects once instead of firing eight requests
+    // that would each hit 401.
+    getCurrentUser()
+      .then((me) => {
+        if (!me) {
+          router.replace("/login");
+          return;
+        }
+        setCurrentUserId(me.userId);
+        if (groupId) loadAll();
+      })
+      .catch((err) => setLoadError(err instanceof Error ? err.message : "Failed to load your account"));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [router, groupId]);
 

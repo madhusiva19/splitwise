@@ -1,4 +1,4 @@
-import { apiFetch, API_BASE_URL } from "./api";
+import { apiFetch, authedFetch } from "./api";
 
 export type NotificationType =
   | "ADDED_TO_GROUP"
@@ -38,8 +38,9 @@ export function markAllAsRead(): Promise<void> {
   return apiFetch<void>("/notifications/read-all", { method: "PATCH" });
 }
 
-// Native EventSource can't attach an Authorization header, so this streams the response body
-// manually via fetch and parses the text/event-stream format by hand. Reconnects with a fixed
+// Streams the response body via authedFetch (rather than native EventSource) and parses the
+// text/event-stream format by hand, so an expired access token is refreshed and the stream
+// reconnects instead of failing with 401 on every retry. Reconnects with a fixed
 // delay whenever the stream ends or errors (server restart, brief network drop, the 30-minute
 // server-side timeout) — the caller just gets a stop() function to tear it down on unmount.
 export function subscribeToNotifications(onNotification: (n: NotificationResponse) => void): () => void {
@@ -48,14 +49,13 @@ export function subscribeToNotifications(onNotification: (n: NotificationRespons
   let abortController: AbortController | null = null;
 
   async function connectOnce() {
-    const token = localStorage.getItem("accessToken");
-    if (!token) return;
-
     abortController = new AbortController();
-    const res = await fetch(`${API_BASE_URL}/notifications/stream`, {
-      headers: { Authorization: `Bearer ${token}` },
-      signal: abortController.signal,
-    });
+    const res = await authedFetch("/notifications/stream", { signal: abortController.signal });
+    if (res.status === 401) {
+      // Refresh already failed and authedFetch is sending the user to /login — stop retrying.
+      stopped = true;
+      return;
+    }
     if (!res.ok || !res.body) throw new Error(`Notification stream failed: ${res.status}`);
 
     const reader = res.body.getReader();

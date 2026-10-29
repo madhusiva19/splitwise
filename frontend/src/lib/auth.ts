@@ -1,44 +1,42 @@
-import { API_BASE_URL } from "./api";
+import { apiFetch, authedFetch } from "./api";
 
+// Who the session belongs to. Tokens themselves are httpOnly cookies the page can't read.
 export interface AuthResponse {
-  accessToken: string;
-  refreshToken: string;
   userId: string;
   name: string;
   email: string;
 }
 
-export function storeAuth(response: AuthResponse): void {
-  localStorage.setItem("accessToken", response.accessToken);
-  localStorage.setItem("refreshToken", response.refreshToken);
-  localStorage.setItem("userId", response.userId);
-  localStorage.setItem("userName", response.name);
-  localStorage.setItem("userEmail", response.email);
-}
+// Earlier versions kept the tokens (and a copy of the user) in localStorage. Nothing reads
+// them any more; remove them so stale tokens don't sit around for an XSS payload to find.
+const LEGACY_STORAGE_KEYS = ["accessToken", "refreshToken", "userId", "userName", "userEmail"];
 
-export function clearAuth(): void {
-  localStorage.removeItem("accessToken");
-  localStorage.removeItem("refreshToken");
-  localStorage.removeItem("userId");
-  localStorage.removeItem("userName");
-  localStorage.removeItem("userEmail");
-}
-
-// Revokes the refresh token server-side (best-effort — the user is logged out locally either
-// way) and clears local storage, then sends the caller to /login.
-export async function logout(): Promise<void> {
-  const refreshToken = localStorage.getItem("refreshToken");
-  if (refreshToken) {
-    try {
-      await fetch(`${API_BASE_URL}/auth/logout`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ refreshToken }),
-      });
-    } catch {
-      // network error — still clear local state below
-    }
+export function clearLegacyAuthStorage(): void {
+  try {
+    LEGACY_STORAGE_KEYS.forEach((key) => localStorage.removeItem(key));
+  } catch {
+    // storage unavailable (private mode, blocked site data) — nothing to clean up
   }
-  clearAuth();
+}
+
+// null means "not logged in" (authedFetch has already tried a refresh). Network or server
+// errors throw instead, so a flaky connection shows an error rather than a surprise logout.
+export async function getCurrentUser(): Promise<AuthResponse | null> {
+  clearLegacyAuthStorage();
+  const res = await authedFetch("/users/me");
+  if (res.status === 401) return null;
+  if (!res.ok) throw new Error("Couldn't load your account — please try again");
+  return res.json();
+}
+
+// Revokes the refresh token server-side and clears the auth cookies (best-effort — the user is
+// sent to /login either way).
+export async function logout(): Promise<void> {
+  try {
+    await apiFetch<void>("/auth/logout", { method: "POST" });
+  } catch {
+    // network error — still leave the app below
+  }
+  clearLegacyAuthStorage();
   window.location.href = "/login";
 }

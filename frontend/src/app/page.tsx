@@ -12,6 +12,7 @@ import Button from "@/components/Button";
 import { CardListSkeleton } from "@/components/Skeleton";
 import { SUPPORTED_CURRENCIES } from "@/lib/currency";
 import { createGroup, listGroups, GroupSummaryResponse } from "@/lib/groups";
+import { getCurrentUser } from "@/lib/auth";
 
 export default function HomePage() {
   const router = useRouter();
@@ -26,13 +27,16 @@ export default function HomePage() {
   const [createError, setCreateError] = useState<string | null>(null);
 
   useEffect(() => {
-    const accessToken = localStorage.getItem("accessToken");
-    if (!accessToken) {
-      router.replace("/login");
-      return;
-    }
-    setName(localStorage.getItem("userName"));
-    refreshGroups();
+    getCurrentUser()
+      .then((me) => {
+        if (!me) {
+          router.replace("/login");
+          return;
+        }
+        setName(me.name);
+        refreshGroups();
+      })
+      .catch((err) => setLoadError(err instanceof Error ? err.message : "Failed to load your account"));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [router]);
 

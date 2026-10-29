@@ -1,12 +1,7 @@
-import { apiFetch, API_BASE_URL } from "./api";
+import { apiFetch, authedFetch } from "./api";
 
-function getAccessToken(): string | null {
-  if (typeof window === "undefined") return null;
-  return localStorage.getItem("accessToken");
-}
-
-function receiptUrl(groupId: string, expenseId: string): string {
-  return `${API_BASE_URL}/groups/${groupId}/expenses/${expenseId}/receipt`;
+function receiptPath(groupId: string, expenseId: string): string {
+  return `/groups/${groupId}/expenses/${expenseId}/receipt`;
 }
 
 async function throwOnError(res: Response, fallback: string): Promise<void> {
@@ -15,34 +10,25 @@ async function throwOnError(res: Response, fallback: string): Promise<void> {
   throw new Error(body.message || fallback);
 }
 
-// Multipart upload — apiFetch always sets Content-Type: application/json, which would break
-// the multipart boundary, so this bypasses it with a raw fetch.
+// Multipart upload. authedFetch (not apiFetch) because the success response has no JSON body;
+// no Content-Type is set so the browser adds the multipart boundary itself.
 export async function uploadReceipt(groupId: string, expenseId: string, file: File): Promise<void> {
-  const token = getAccessToken();
   const formData = new FormData();
   formData.append("file", file);
 
-  const res = await fetch(receiptUrl(groupId, expenseId), {
-    method: "POST",
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
-    body: formData,
-  });
+  const res = await authedFetch(receiptPath(groupId, expenseId), { method: "POST", body: formData });
   await throwOnError(res, "Failed to upload receipt");
 }
 
-// The receipt endpoint requires a Bearer token, which a plain <img src> can't send — so this
-// fetches the bytes with the auth header and hands back an object URL to display instead
-// (the same pattern used for the SSE notification stream).
+// Fetched as a blob rather than used as a plain <img src> so an expired access token is
+// refreshed and retried like any other request, instead of showing a broken image.
 export async function fetchReceiptObjectUrl(groupId: string, expenseId: string): Promise<string> {
-  const token = getAccessToken();
-  const res = await fetch(receiptUrl(groupId, expenseId), {
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
-  });
+  const res = await authedFetch(receiptPath(groupId, expenseId));
   await throwOnError(res, "Failed to load receipt");
   const blob = await res.blob();
   return URL.createObjectURL(blob);
 }
 
 export function deleteReceipt(groupId: string, expenseId: string): Promise<void> {
-  return apiFetch<void>(`/groups/${groupId}/expenses/${expenseId}/receipt`, { method: "DELETE" });
+  return apiFetch<void>(receiptPath(groupId, expenseId), { method: "DELETE" });
 }

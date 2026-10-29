@@ -21,6 +21,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
     private final JwtUtil jwtUtil;
     private final AppUserDetailsService userDetailsService;
+    private final AuthCookies authCookies;
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
@@ -33,14 +34,15 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                                      @NonNull FilterChain filterChain)
             throws ServletException, IOException {
 
-        String authHeader = request.getHeader("Authorization");
+        // The access token arrives only as the httpOnly access_token cookie. There is no
+        // Authorization: Bearer path any more — tokens are never handed to page scripts, so
+        // nothing legitimate could send one, and a single auth path keeps CSRF rules uniform.
+        String token = authCookies.readAccessToken(request);
 
-        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+        if (token == null) {
             filterChain.doFilter(request, response);
             return;
         }
-
-        String token = authHeader.substring(7);
 
         if (jwtUtil.isTokenValid(token) && "ACCESS".equals(jwtUtil.extractTokenType(token))) {
             String userId = jwtUtil.extractUserId(token);

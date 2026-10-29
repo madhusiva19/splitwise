@@ -17,13 +17,9 @@ public class AuthDtos {
             @NotBlank String password
     ) {}
 
-    public record RefreshRequest(
-            @NotBlank String refreshToken
-    ) {}
-
+    // Tokens never appear in a response body — they travel only as httpOnly cookies (see
+    // AuthCookies) so page scripts can't read them. This is just who the session belongs to.
     public record AuthResponse(
-            String accessToken,
-            String refreshToken,
             String userId,
             String name,
             String email

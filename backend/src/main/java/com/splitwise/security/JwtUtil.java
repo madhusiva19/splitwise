@@ -29,6 +29,14 @@ public class JwtUtil {
         return Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
     }
 
+    public long getAccessTokenExpirationMs() {
+        return accessTokenExpirationMs;
+    }
+
+    public long getRefreshTokenExpirationMs() {
+        return refreshTokenExpirationMs;
+    }
+
     public String generateAccessToken(String userId, String email) {
         return buildToken(userId, email, accessTokenExpirationMs, "ACCESS");
     }

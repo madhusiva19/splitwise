@@ -3,7 +3,9 @@ package com.splitwise.controller;
 import com.splitwise.dto.NotificationDtos.*;
 import com.splitwise.security.AppUserDetails;
 import com.splitwise.service.NotificationService;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -24,11 +26,16 @@ public class NotificationController {
         return ResponseEntity.ok(notificationService.listForUser(currentUser.getUserId()));
     }
 
-    // Native EventSource can't send an Authorization header, so the frontend connects with
-    // fetch + a manual stream reader instead — same Bearer-token auth as every other endpoint,
-    // no token-in-URL needed.
+    // Authenticated by the access_token cookie like every other endpoint. The frontend reads it
+    // with fetch + a manual stream reader (not EventSource) so it can refresh an expired token
+    // and reconnect itself.
+    //
+    // no-transform stops intermediaries from compressing the stream: the Next.js /api proxy
+    // gzips responses by default, and gzip buffers, so no event would reach the browser until
+    // the connection closed. Spring Security's default Cache-Control is skipped once this is set.
     @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public SseEmitter stream(@AuthenticationPrincipal AppUserDetails currentUser) {
+    public SseEmitter stream(@AuthenticationPrincipal AppUserDetails currentUser, HttpServletResponse response) {
+        response.setHeader(HttpHeaders.CACHE_CONTROL, "no-cache, no-transform");
         return notificationService.subscribe(currentUser.getUserId());
     }
 

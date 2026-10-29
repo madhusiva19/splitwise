@@ -1,66 +1,79 @@
-import { storeAuth, clearAuth, AuthResponse } from "./auth";
+// Same-origin by default: next.config.mjs proxies /api/* to the backend (BACKEND_URL).
+export const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || "/api";
 
-export const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080/api";
+// Auth lives in httpOnly cookies set by the backend — this code never sees a token. All it has
+// to do is let the browser send cookies, echo the CSRF cookie back as a header on
+// state-changing requests, and recover from an expired access token.
 
-function getAccessToken(): string | null {
-  if (typeof window === "undefined") return null;
-  return localStorage.getItem("accessToken");
+const CSRF_COOKIE = "XSRF-TOKEN";
+const CSRF_HEADER = "X-XSRF-TOKEN";
+const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+
+function readCookie(name: string): string | null {
+  if (typeof document === "undefined") return null;
+  const entry = document.cookie.split("; ").find((c) => c.startsWith(`${name}=`));
+  return entry ? decodeURIComponent(entry.slice(name.length + 1)) : null;
 }
 
-let refreshPromise: Promise<string | null> | null = null;
+function withCredentials(init: RequestInit): RequestInit {
+  const headers = new Headers(init.headers);
+  const method = (init.method ?? "GET").toUpperCase();
+  if (UNSAFE_METHODS.has(method)) {
+    const csrf = readCookie(CSRF_COOKIE);
+    if (csrf) headers.set(CSRF_HEADER, csrf);
+  }
+  return { ...init, headers, credentials: "include" };
+}
+
+// One refresh at a time: concurrent 401s (several requests fired on page load, the SSE
+// stream, ...) all wait on the same call instead of each rotating the refresh token.
+let refreshPromise: Promise<boolean> | null = null;
+
+function refreshSession(): Promise<boolean> {
+  if (!refreshPromise) {
+    refreshPromise = fetch(`${API_BASE_URL}/auth/refresh`, { method: "POST", credentials: "include" })
+      .then((res) => res.ok)
+      .catch(() => false)
+      .finally(() => {
+        refreshPromise = null;
+      });
+  }
+  return refreshPromise;
+}
+
+function redirectToLogin(): void {
+  if (typeof window !== "undefined" && window.location.pathname !== "/login") {
+    window.location.href = "/login";
+  }
+}
+
+// fetch() against the API with cookie auth, CSRF, and one refresh-and-retry on 401. Returns
+// the raw Response so non-JSON callers (receipt images, the SSE stream, multipart uploads)
+// can use it too. Auth endpoints themselves are never retried — a 401 from /auth/login just
+// means wrong credentials.
+export async function authedFetch(path: string, init: RequestInit = {}): Promise<Response> {
+  const send = () => fetch(`${API_BASE_URL}${path}`, withCredentials(init));
+
+  let res = await send();
+  if (res.status !== 401 || path.startsWith("/auth/")) return res;
+
+  // Retry even if this refresh failed: another tab may have just rotated the shared cookies,
+  // in which case its new access token is already in place and the retry succeeds.
+  await refreshSession();
+  res = await send();
+
+  if (res.status === 401) redirectToLogin();
+  return res;
+}
 
 export async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
-  let token = getAccessToken();
-
-  let res = await fetch(`${API_BASE_URL}${path}`, {
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...options.headers,
-    },
-  });
-
-  if (res.status === 401 && token) {
-    const refreshToken = typeof window !== "undefined" ? localStorage.getItem("refreshToken") : null;
-    if (refreshToken) {
-      if (!refreshPromise) {
-        refreshPromise = (async () => {
-          try {
-            const refreshRes = await fetch(`${API_BASE_URL}/auth/refresh`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ refreshToken }),
-            });
-            if (!refreshRes.ok) throw new Error("Refresh failed");
-            const data: AuthResponse = await refreshRes.json();
-            storeAuth(data);
-            return data.accessToken;
-          } catch (e) {
-            clearAuth();
-            if (typeof window !== "undefined") {
-              window.location.href = "/login";
-            }
-            return null;
-          } finally {
-            refreshPromise = null;
-          }
-        })();
-      }
-      
-      const newToken = await refreshPromise;
-      if (newToken) {
-        res = await fetch(`${API_BASE_URL}${path}`, {
-          ...options,
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${newToken}`,
-            ...options.headers,
-          },
-        });
-      }
-    }
+  const headers = new Headers(options.headers);
+  // FormData must set its own multipart Content-Type (with the boundary).
+  if (!(options.body instanceof FormData) && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
   }
+
+  const res = await authedFetch(path, { ...options, headers });
 
   if (!res.ok) {
     const body = await res.json().catch(() => ({ message: res.statusText }));

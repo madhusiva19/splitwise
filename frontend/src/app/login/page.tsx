@@ -7,7 +7,7 @@ import Field from "@/components/Field";
 import ErrorBanner from "@/components/ErrorBanner";
 import Button from "@/components/Button";
 import { apiFetch } from "@/lib/api";
-import { storeAuth, AuthResponse } from "@/lib/auth";
+import { clearLegacyAuthStorage, AuthResponse } from "@/lib/auth";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -22,11 +22,12 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
-      const response = await apiFetch<AuthResponse>("/auth/login", {
+      // The backend sets the auth cookies on this response; nothing to store here.
+      await apiFetch<AuthResponse>("/auth/login", {
         method: "POST",
         body: JSON.stringify({ email, password }),
       });
-      storeAuth(response);
+      clearLegacyAuthStorage();
       router.push("/");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Login failed");

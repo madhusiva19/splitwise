@@ -29,10 +29,12 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtUtil jwtUtil;
 
-    private static final long REFRESH_TOKEN_EXPIRY_MS = 604_800_000L; // 7 days — mirrors application.yml
+    // What a successful signup/login/refresh produces. The controller puts the tokens into
+    // cookies and returns only the user part in the body.
+    public record IssuedSession(String accessToken, String refreshToken, AuthResponse user) {}
 
     @Transactional
-    public AuthResponse signup(SignupRequest req) {
+    public IssuedSession signup(SignupRequest req) {
         if (userRepository.existsByEmail(req.email())) {
             throw new BadRequestException("An account with this email already exists");
         }
@@ -49,7 +51,7 @@ public class AuthService {
     }
 
     @Transactional
-    public AuthResponse login(LoginRequest req) {
+    public IssuedSession login(LoginRequest req) {
         User user = userRepository.findByEmail(req.email())
                 .orElseThrow(() -> new UnauthorizedException("Invalid email or password"));
 
@@ -61,8 +63,11 @@ public class AuthService {
     }
 
     @Transactional
-    public AuthResponse refresh(RefreshRequest req) {
-        String tokenHash = hash(req.refreshToken());
+    public IssuedSession refresh(String refreshToken) {
+        if (refreshToken == null || refreshToken.isBlank()) {
+            throw new UnauthorizedException("No refresh token — please log in again");
+        }
+        String tokenHash = hash(refreshToken);
 
         RefreshToken stored = refreshTokenRepository.findByTokenHash(tokenHash)
                 .orElseThrow(() -> new UnauthorizedException("Invalid refresh token"));
@@ -71,8 +76,8 @@ public class AuthService {
             throw new UnauthorizedException("Refresh token expired or revoked — please log in again");
         }
 
-        if (!jwtUtil.isTokenValid(req.refreshToken())
-                || !"REFRESH".equals(jwtUtil.extractTokenType(req.refreshToken()))) {
+        if (!jwtUtil.isTokenValid(refreshToken)
+                || !"REFRESH".equals(jwtUtil.extractTokenType(refreshToken))) {
             throw new UnauthorizedException("Invalid refresh token");
         }
 
@@ -85,27 +90,31 @@ public class AuthService {
         return issueTokens(user);
     }
 
+    // Revokes the refresh token if one was sent; a missing one is fine (the caller still clears
+    // cookies), since logging out an already-logged-out browser shouldn't be an error.
     @Transactional
-    public void logout(RefreshRequest req) {
-        refreshTokenRepository.findByTokenHash(hash(req.refreshToken()))
+    public void logout(String refreshToken) {
+        if (refreshToken == null || refreshToken.isBlank()) return;
+        refreshTokenRepository.findByTokenHash(hash(refreshToken))
                 .ifPresent(stored -> {
                     stored.setRevoked(true);
                     refreshTokenRepository.save(stored);
                 });
     }
 
-    private AuthResponse issueTokens(User user) {
+    private IssuedSession issueTokens(User user) {
         String accessToken = jwtUtil.generateAccessToken(user.getId(), user.getEmail());
         String refreshToken = jwtUtil.generateRefreshToken(user.getId(), user.getEmail());
 
         RefreshToken record = RefreshToken.builder()
                 .user(user)
                 .tokenHash(hash(refreshToken))
-                .expiresAt(Instant.now().plusMillis(REFRESH_TOKEN_EXPIRY_MS))
+                .expiresAt(Instant.now().plusMillis(jwtUtil.getRefreshTokenExpirationMs()))
                 .build();
         refreshTokenRepository.save(record);
 
-        return new AuthResponse(accessToken, refreshToken, user.getId(), user.getName(), user.getEmail());
+        return new IssuedSession(accessToken, refreshToken,
+                new AuthResponse(user.getId(), user.getName(), user.getEmail()));
     }
 
     // Refresh tokens are hashed before storage (same principle as password hashing) so a

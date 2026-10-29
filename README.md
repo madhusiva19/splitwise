@@ -7,13 +7,14 @@ Track shared expenses in a group, see who owes whom, and settle up in as few pay
 - Backend: Java 17, Spring Boot 3.3, Spring Security, Spring Data JPA / Hibernate, Flyway, JJWT
 - Database: PostgreSQL (developed against Neon)
 - Frontend: Next.js 14 (App Router), React 18, TypeScript, Tailwind CSS, Recharts
-- Tests: JUnit 5, Mockito, AssertJ
+- Tests: JUnit 5, Mockito, AssertJ (backend); Vitest (frontend)
 
 ## Features
 
 **Auth**
 - Sign up, log in, refresh, and log out (`/api/auth/**`)
-- JWT access tokens (15 min) plus rotating refresh tokens (7 days), stored as SHA-256 hashes
+- JWT access tokens (15 min) plus rotating refresh tokens (7 days), stored server-side as SHA-256 hashes
+- Tokens travel only in httpOnly cookies, so page scripts never see them. State-changing requests need a CSRF token.
 - A daily job removes expired and revoked refresh tokens
 
 **Groups**
@@ -78,10 +79,19 @@ splitwise-app/
 The group page (`app/groups/[groupId]/page.tsx`) has five tabs: Expenses, Balances, Settle, Recurring and Activity. Each tab lives in its own component under `components/group/`, except Activity, which uses `components/ActivityFeed.tsx`.
 
 **How auth works**
-- Login and signup return a short-lived JWT access token and a refresh token. The server stores only a SHA-256 hash of each refresh token. `/api/auth/refresh` revokes the old token and issues a new pair (rotation). `/api/auth/logout` revokes the token.
-- The API is stateless (`SessionCreationPolicy.STATELESS`). `JwtAuthFilter` reads `Authorization: Bearer <token>`, accepts only tokens of type `ACCESS`, and sets the security context. Everything except `/api/auth/**` requires authentication.
-- Data access is scoped to group membership. Every group-scoped service method calls `ValidationUtil.requireMembership`, which throws `ForbiddenException` (HTTP 403) if the caller isn't a member.
-- The frontend keeps tokens in `localStorage`. On a 401 it refreshes the tokens and retries the request once.
+- **Same origin.** The browser only talks to the Next.js app. `next.config.mjs` proxies `/api/*` to the backend (`BACKEND_URL`), so the auth cookies are first-party.
+- **Cookies, not response bodies.** Login and signup set two httpOnly cookies (`security/AuthCookies.java`), and the response body is only `{userId, name, email}`:
+
+  | Cookie | Path | SameSite | Lifetime |
+  |---|---|---|---|
+  | `access_token` | `/api` | Lax | 15 min |
+  | `refresh_token` | `/api/auth` | Strict | 7 days |
+
+  Both are `Secure` unless `AUTH_COOKIE_SECURE=false`. The server stores only a SHA-256 hash of each refresh token. `/api/auth/refresh` revokes the old token, issues a new pair (rotation), and clears both cookies if the refresh token is invalid. `/api/auth/logout` revokes the token and clears the cookies.
+- **Stateless filter.** `JwtAuthFilter` reads the `access_token` cookie, accepts only tokens of type `ACCESS`, and sets the security context. There is no `Authorization: Bearer` path. Everything except `/api/auth/**` requires authentication, and `GET /api/users/me` tells the frontend who is logged in.
+- **CSRF (double-submit).** The backend sets a readable `XSRF-TOKEN` cookie, and the frontend copies it into an `X-XSRF-TOKEN` header on POST, PUT, PATCH and DELETE. A mismatch returns 403. `/api/auth/**` is exempt: the refresh cookie is `SameSite=Strict`, and a forged login gains an attacker nothing. See `SecurityConfig` and `SpaCsrfTokenRequestHandler`.
+- **Membership-scoped data.** Every group-scoped service method calls `ValidationUtil.requireMembership`, which throws `ForbiddenException` (HTTP 403) if the caller isn't a member.
+- **Frontend refresh.** `authedFetch` in `src/lib/api.ts` handles a 401 by calling `/auth/refresh` and retrying once. Concurrent requests share a single refresh. It retries even if its own refresh lost a race with another tab, and sends you to `/login` only if the retry still fails. `apiFetch`, receipts and the SSE stream all go through it.
 
 ## Settlement algorithm
 
@@ -103,7 +113,7 @@ A positive `net` means the group owes the member money (creditor). A negative `n
 
 - JDK 17+
 - Maven 3.9+
-- Node.js 18+ and npm
+- Node.js 20+ and npm (Vitest 4 needs Node 20; the app itself runs on 18+)
 - A PostgreSQL database (the Neon free tier works)
 
 ## Setup
@@ -119,10 +129,14 @@ mvn spring-boot:run                      # http://localhost:8080 (API under /api
 
 # Frontend (in a second terminal)
 cd frontend
-cp .env.local.example .env.local         # optional; only needed if the API isn't on localhost:8080
+cp .env.local.example .env.local         # optional; only needed if the backend isn't on localhost:8080
 npm install
-npm run dev                              # http://localhost:3000
+npm run dev                              # http://localhost:3000 (open this one; /api is proxied to :8080)
 ```
+
+Use the app through http://localhost:3000. The auth cookies are scoped to that origin, so calling `localhost:8080` directly from the browser won't be logged in.
+
+**Deploying:** keep the frontend and API on one origin. Either keep the Next.js `/api` proxy, or route `/api` to the backend at your host's reverse proxy or load balancer. The second is better for rate limiting. The Next.js proxy doesn't add the real client IP to `X-Forwarded-For`, and it passes a client-supplied value through unchanged. So never list the Next server in `AUTH_RATE_LIMIT_TRUSTED_PROXIES`, and expect all login traffic through it to share one rate-limit bucket. A real reverse proxy that sets `X-Forwarded-For` correctly can be trusted there.
 
 `backend/.env` is loaded by `spring-dotenv` when you run from `backend/`. You can also set the same variables in your shell. Flyway runs all pending migrations automatically when the app starts, so you don't need to set up a schema by hand.
 
@@ -139,7 +153,10 @@ Backend (read by `backend/src/main/resources/application.yml`):
 | `CORS_ALLOWED_ORIGINS` | No | `http://localhost:3000` | Comma-separated origins allowed to call the API |
 | `AUTH_RATE_LIMIT_MAX_REQUESTS` | No | `10` | Requests per window per IP on `/api/auth/**` |
 | `AUTH_RATE_LIMIT_WINDOW_SECONDS` | No | `60` | Length of the rate-limit window in seconds |
-| `AUTH_RATE_LIMIT_TRUSTED_PROXIES` | No | empty | Comma-separated IPs or CIDR ranges of reverse proxies allowed to set `X-Forwarded-For`. Empty means the header is ignored. |
+| `AUTH_RATE_LIMIT_TRUSTED_PROXIES` | No | empty | Comma-separated IPs or CIDR ranges of reverse proxies allowed to set `X-Forwarded-For`. Empty means the header is ignored. Never include the Next.js server. |
+| `AUTH_COOKIE_SECURE` | No | `true` | Mark the auth and CSRF cookies `Secure`. Chrome, Edge and Firefox accept them on `http://localhost`. Set `false` only if your browser drops them in local dev. |
+| `JWT_ACCESS_TOKEN_EXPIRATION_MS` | No | `900000` | Access token lifetime (15 min). Shorten it, e.g. to `60000`, to watch the refresh flow. |
+| `JWT_REFRESH_TOKEN_EXPIRATION_MS` | No | `604800000` | Refresh token lifetime (7 days) |
 | `SETTLE_UP_DIGEST_CRON` | No | `0 0 9 * * *` | Spring cron for the settle-up digest job (daily at 09:00) |
 | `SETTLE_UP_DIGEST_STALE_AFTER_DAYS` | No | `3` | Days without group activity before debtors get a nudge |
 
@@ -147,29 +164,41 @@ Frontend:
 
 | Name | Required | Default | Description |
 |---|---|---|---|
-| `NEXT_PUBLIC_API_BASE_URL` | No | `http://localhost:8080/api` | Base URL of the backend API, including `/api` |
+| `BACKEND_URL` | No | `http://localhost:8080` | Where the Next server proxies `/api/*`. Server-side only. |
+| `NEXT_PUBLIC_API_BASE_URL` | No | `/api` | Base URL the browser uses for API calls. Leave unset so calls stay same-origin, which the auth cookies need. |
 
-Token lifetimes (15 min access, 7 days refresh) and the 5 MB upload limit are fixed in `application.yml`. They are not environment variables.
+The 5 MB upload limit is fixed in `application.yml`. It is not an environment variable.
 
 ## Running tests
 
 ```bash
 cd backend
 mvn test
+
+cd frontend
+npm test            # one run; `npm run test:watch` to re-run on save
 ```
 
-All backend tests are Mockito unit tests. They don't need a database or any environment variables. There are no frontend tests yet.
+Backend tests don't need a database or any environment variables. Most are Mockito unit tests. `CookieAuthWebTest` is a `@WebMvcTest` slice: the real security config and filters, with mocked services. It checks the cookie flags, that Bearer headers are rejected, and the CSRF rules.
+
+Frontend tests use Vitest in plain Node (no browser, no running backend). They cover:
+- `src/lib/itemizedSplit.ts`: cent-exact itemized split math
+- `src/lib/api.ts`: cookies, the CSRF header, error handling, and refresh-on-401-then-retry, including one shared refresh and the multi-tab race
+- `src/lib/auth.ts`: `getCurrentUser`, logout, and clearing the old `localStorage` tokens
+
+Test files live next to the module they test as `*.test.ts`. There are no component tests yet.
 
 ## API overview
 
-All paths are under `/api`. Everything except `/api/auth/**` needs `Authorization: Bearer <accessToken>`.
+All paths are under `/api`. Everything except `/api/auth/**` needs the `access_token` cookie. POST, PUT, PATCH and DELETE outside `/api/auth/**` also need the `X-XSRF-TOKEN` header, matching the `XSRF-TOKEN` cookie.
 
 | Method | Path | Purpose |
 |---|---|---|
-| POST | `/auth/signup` | Create an account; returns tokens |
-| POST | `/auth/login` | Log in; returns tokens |
-| POST | `/auth/refresh` | Exchange a refresh token for a new token pair (rotation) |
-| POST | `/auth/logout` | Revoke a refresh token |
+| POST | `/auth/signup` | Create an account; sets the auth cookies |
+| POST | `/auth/login` | Log in; sets the auth cookies |
+| POST | `/auth/refresh` | Use the refresh cookie to get a new cookie pair (rotation) |
+| POST | `/auth/logout` | Revoke the refresh token and clear the auth cookies |
+| GET | `/users/me` | The logged-in user (`401` if not logged in) |
 | GET | `/users/search` | Search users to add to a group |
 | POST | `/groups` | Create a group |
 | GET | `/groups` | List the caller's groups |
