@@ -242,12 +242,3 @@ To change the schema, add the next numbered file, e.g. `V5__add_expense_notes.sq
 ## Project status and roadmap
 
 The core flows are complete. See [ROADMAP.md](ROADMAP.md) for what's done, known gaps, and what's next.
-
-## Screenshots
-
-<!-- TODO: add docs/screenshots/login.png -->
-<!-- TODO: add docs/screenshots/groups.png -->
-<!-- TODO: add docs/screenshots/group-expenses.png -->
-<!-- TODO: add docs/screenshots/group-balances.png -->
-<!-- TODO: add docs/screenshots/settle-up.png -->
-<!-- TODO: add docs/screenshots/dark-mode.png -->
