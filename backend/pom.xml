@@ -104,6 +104,21 @@
             <artifactId>spring-dotenv</artifactId>
             <version>4.0.0</version>
         </dependency>
+
+        <!-- Group summary PDF export. 1.4.x is the last line that runs on Java 17
+             (OpenPDF 2.x/3.x require Java 21). LGPL/MPL, unlike iText 5+/7 (AGPL). -->
+        <dependency>
+            <groupId>com.github.librepdf</groupId>
+            <artifactId>openpdf</artifactId>
+            <version>1.4.2</version>
+        </dependency>
+        <!-- Tests only: reads generated PDFs back to check their text and page count. -->
+        <dependency>
+            <groupId>org.apache.pdfbox</groupId>
+            <artifactId>pdfbox</artifactId>
+            <version>3.0.8</version>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>
