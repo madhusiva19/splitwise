@@ -11,7 +11,7 @@ public class GroupDtos {
 
     public record CreateGroupRequest(
             @NotBlank String name,
-            // Optional — defaults to INR. Fixed at creation; there's no currency-change endpoint,
+            // Optional — defaults to LKR. Fixed at creation; there's no currency-change endpoint,
             // since existing expenses would already be in the original currency.
             Currency currency
     ) {}

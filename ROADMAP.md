@@ -40,7 +40,7 @@ work on `dev`. Supersedes the 2026-09-05 version, which listed most of the build
 - **Recurring templates pause themselves** after `RECURRING_MAX_CONSECUTIVE_FAILURES` (default 3) permanent failures in a row (the app rejected the expense, e.g. a participant left). The creator gets a `RECURRING_EXPENSE_PAUSED` notification and the Recurring tab shows why. Transient errors (DB timeouts) are retried without counting. Migration `V5`.
 - **Refresh-token reuse detection**: each login starts a token family (`family_id`). Replaying a rotated token revokes the whole family. A replay within 10 seconds of rotation is treated as two tabs racing: it gets a 401 but the family and the browser's cookies are left alone. Logout revokes the family. Revoked tokens are kept until they expire so a late replay is still recognised.
 - **Bug fix**: JWTs now carry a random `jti`. Before, a login and a refresh in the same second produced identical tokens and the refresh failed with a 500 (unique `token_hash`).
-- **LKR** added as a currency (`Rs.`). INR is still the default.
+- **LKR** added as a currency (`Rs.`). LKR is now the default for new groups (existing INR groups stay INR).
 - `show-sql` is now off by default (`JPA_SHOW_SQL`).
 
 ### Done on 2026-11-10 (Phase 2, deploy readiness)
@@ -97,7 +97,7 @@ To do (needs email; decided: Gmail SMTP with an app password, Mailpit for local 
 1. **Deploy** to Render + Neon (README > Deploying)
 2. **Phase 3, UI**: review and redesign, who-owes-whom diagram, accessibility pass
 3. **Frontend component tests** (jsdom + React Testing Library), starting with `AddExpenseForm` and `ItemizedExpenseEntry`
-4. **Step 0 (below)**: the app name, and whether LKR becomes the default
+4. ~~**Step 0**~~: done (no rename, LKR default)
 
 ---
 
@@ -105,9 +105,7 @@ To do (needs email; decided: Gmail SMTP with an app password, Mailpit for local 
 
 Agreed 2026-10-29. Build in this order, and only after the current work is finished.
 
-**Step 0, before any feature below: rename the app and switch to LKR.** This was deliberately postponed. Confirm the new name and the currency decision first.
-- **Name:** change the user-visible name in `app/layout.tsx` (page title), `components/AuthCard.tsx`, `components/NavBar.tsx`, `README.md` and this file. The Java package `com.splitwise` and the folder names can stay.
-- **LKR:** add `LKR` to the `Currency` enum (it's stored as `VARCHAR`, so no migration is needed just to add a value) and to `SUPPORTED_CURRENCIES` in `lib/currency.ts`. Decide whether LKR becomes the default instead of INR. The default is set in `Group.java`, `lib/currency.ts` (`DEFAULT_CURRENCY`), the dashboard's create-group form (`app/page.tsx`), and the column default from `V2__add_group_currency.sql`. Changing the column default would need a `V5` migration. Existing INR groups stay INR.
+**Step 0 (done): no rename, LKR is the default.** The app keeps its name. New groups default to LKR (`Group.java`, `GroupService.java`, the dashboard create-group form). Existing INR groups stay INR. The `V2` column default is left as `INR`, since the entity always sets the currency.
 
 | # | Feature | What it involves | Effort |
 |---|---|---|---|

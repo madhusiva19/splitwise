@@ -24,7 +24,7 @@ public class Group {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 10)
     @Builder.Default
-    private Currency currency = Currency.INR;
+    private Currency currency = Currency.LKR;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "created_by", nullable = false)

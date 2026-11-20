@@ -54,7 +54,7 @@ public class GroupService {
         Group group = Group.builder()
                 .name(req.name())
                 .createdBy(creator)
-                .currency(req.currency() != null ? req.currency() : Currency.INR)
+                .currency(req.currency() != null ? req.currency() : Currency.LKR)
                 .build();
         group = groupRepository.save(group);
 

@@ -22,7 +22,7 @@ export default function HomePage() {
 
   const [showForm, setShowForm] = useState(false);
   const [groupName, setGroupName] = useState("");
-  const [groupCurrency, setGroupCurrency] = useState("INR");
+  const [groupCurrency, setGroupCurrency] = useState("LKR");
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
 
@@ -58,7 +58,7 @@ export default function HomePage() {
     try {
       await createGroup(groupName, groupCurrency);
       setGroupName("");
-      setGroupCurrency("INR");
+      setGroupCurrency("LKR");
       setShowForm(false);
       await refreshGroups();
     } catch (err) {
