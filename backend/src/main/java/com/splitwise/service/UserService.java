@@ -27,6 +27,8 @@ public class UserService {
 
         return userRepository.findTop10ByNameContainingIgnoreCaseOrEmailContainingIgnoreCaseOrderByNameAsc(q, q).stream()
                 .filter(u -> !u.getId().equals(requesterUserId))
+                // Unfinished sign-ups aren't real accounts yet.
+                .filter(u -> u.isEmailVerified())
                 .map(u -> new UserSearchResult(u.getId(), u.getName(), u.getEmail()))
                 .toList();
     }

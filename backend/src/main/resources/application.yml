@@ -7,6 +7,11 @@ spring:
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
+    hikari:
+      # Small by default: free Postgres tiers (Neon, Render) cap connections, and this app is
+      # single-instance. Raise with DB_POOL_SIZE on a bigger database.
+      maximum-pool-size: ${DB_POOL_SIZE:5}
+      connection-timeout: 10000
 
   jpa:
     hibernate:
@@ -27,8 +32,34 @@ spring:
       max-file-size: 5MB
       max-request-size: 5MB
 
+  lifecycle:
+    # On SIGTERM (a redeploy), stop taking new requests and let in-flight ones finish.
+    timeout-per-shutdown-phase: 20s
+
 server:
-  port: 8080
+  # Hosts like Render and Railway tell the app which port to use through PORT.
+  port: ${PORT:${SERVER_PORT:8080}}
+  shutdown: graceful
+  error:
+    include-stacktrace: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      # Only UP/DOWN to anonymous callers; no database details.
+      show-details: never
+      probes:
+        enabled: true
+  health:
+    # Liveness shouldn't fail because Neon is briefly unreachable; readiness includes the DB.
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true
 
 app:
   cors:
@@ -42,13 +73,51 @@ app:
       # Comma-separated IPs/CIDRs of reverse proxies allowed to set X-Forwarded-For. Empty means
       # the header is ignored and clients are keyed by their direct connection address.
       trusted-proxies: ${AUTH_RATE_LIMIT_TRUSTED_PROXIES:}
+      # Shared secret between the Next.js /api proxy and this API. When a request carries it in
+      # X-Proxy-Secret, its X-Client-IP header (set by the proxy) is used as the client address.
+      # Empty disables this; the header is then ignored.
+      proxy-secret: ${PROXY_SHARED_SECRET:}
   settle-up-digest:
     # Daily at 9am. A user only gets nudged once per stale period (see NotificationRepository),
     # so a shorter cron here would just detect staleness sooner, not spam more nudges.
     cron: ${SETTLE_UP_DIGEST_CRON:0 0 9 * * *}
     stale-after-days: ${SETTLE_UP_DIGEST_STALE_AFTER_DAYS:3}
 
+  mail:
+    # SMTP for sign-up verification codes. Gmail: host smtp.gmail.com, port 587, username your
+    # Gmail address, password a Google *app password* (not your normal password).
+    # Leave MAIL_HOST empty in local development to print emails to the log instead of sending.
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    # Mailpit (local) needs both false; Gmail needs both true.
+    smtp-auth: ${MAIL_SMTP_AUTH:true}
+    starttls: ${MAIL_STARTTLS:true}
+    # Shown as the sender. With Gmail this must be your Gmail address (defaults to MAIL_USERNAME).
+    from-address: ${MAIL_FROM:${MAIL_USERNAME:no-reply@localhost}}
+    from-name: ${MAIL_FROM_NAME:Splitwise}
+
+  verification:
+    code-ttl-minutes: ${VERIFICATION_CODE_TTL_MINUTES:10}
+    max-attempts: ${VERIFICATION_MAX_ATTEMPTS:5}
+    resend-cooldown-seconds: ${VERIFICATION_RESEND_COOLDOWN_SECONDS:60}
+    max-sends-per-hour: ${VERIFICATION_MAX_SENDS_PER_HOUR:5}
+    # Sign-ups never verified are deleted after this many days.
+    unverified-account-days: ${UNVERIFIED_ACCOUNT_DAYS:7}
+
+  recurring:
+    # Permanent failures in a row (e.g. a participant left the group) before a recurring expense
+    # is paused and its creator notified. Transient errors (DB timeouts) never count.
+    max-consecutive-failures: ${RECURRING_MAX_CONSECUTIVE_FAILURES:3}
+
   auth:
+    # Per-account sign-in lock: after max-failures wrong passwords within window-minutes, that
+    # email is locked for lock-minutes (even the right password is refused meanwhile).
+    lockout:
+      max-failures: ${AUTH_LOCKOUT_MAX_FAILURES:5}
+      window-minutes: ${AUTH_LOCKOUT_WINDOW_MINUTES:15}
+      lock-minutes: ${AUTH_LOCKOUT_LOCK_MINUTES:15}
     # Marks the auth cookies Secure (HTTPS-only). Chrome/Edge/Firefox accept Secure cookies on
     # http://localhost; set false only if your browser drops them in local dev (e.g. Safari).
     cookie-secure: ${AUTH_COOKIE_SECURE:true}
