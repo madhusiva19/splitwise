@@ -1,4 +1,4 @@
-import { apiFetch } from "./api";
+import { apiFetch, authedFetch } from "./api";
 
 export interface GroupMember {
   userId: string;
@@ -52,6 +52,46 @@ export function deleteGroup(groupId: string): Promise<void> {
   return apiFetch<void>(`/groups/${groupId}`, {
     method: "DELETE",
   });
+}
+
+function viewerTimeZone(): string | null {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || null;
+  } catch {
+    return null;
+  }
+}
+
+function fileNameFromDisposition(header: string | null): string | null {
+  if (!header) return null;
+  const encoded = /filename\*=UTF-8''([^;]+)/i.exec(header);
+  if (encoded) return decodeURIComponent(encoded[1]);
+  const plain = /filename="?([^";]+)"?/i.exec(header);
+  return plain ? plain[1] : null;
+}
+
+// Downloads the group summary PDF. Fetched as a blob (not a plain link) so an expired access
+// token is refreshed and retried like any other request. Dates in the PDF use the viewer's
+// time zone.
+export async function downloadGroupSummaryPdf(groupId: string): Promise<void> {
+  const tz = viewerTimeZone();
+  const query = tz ? `?tz=${encodeURIComponent(tz)}` : "";
+  const res = await authedFetch(`/groups/${groupId}/summary.pdf${query}`);
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({ message: res.statusText }));
+    throw new Error(body.message || "Failed to export PDF");
+  }
+
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileNameFromDisposition(res.headers.get("Content-Disposition")) ?? "group-summary.pdf";
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  // Give the browser a moment to start the download before the URL is released.
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export function leaveGroup(groupId: string): Promise<void> {

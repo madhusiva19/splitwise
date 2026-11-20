@@ -1,22 +1,27 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import Card from "@/components/Card";
 import Money from "@/components/Money";
 import EmptyState from "@/components/EmptyState";
+import ErrorBanner from "@/components/ErrorBanner";
 import { CardListSkeleton } from "@/components/Skeleton";
 import { downloadCsv } from "@/lib/csv";
 import { useCurrency } from "@/lib/currency";
 import { BalanceResponse } from "@/lib/expenses";
+import { downloadGroupSummaryPdf } from "@/lib/groups";
 
 interface BalancesTabProps {
+  groupId: string;
   groupName: string;
   balances: BalanceResponse[] | null;
   currentUserId: string;
 }
 
-export default function BalancesTab({ groupName, balances, currentUserId }: BalancesTabProps) {
+export default function BalancesTab({ groupId, groupName, balances, currentUserId }: BalancesTabProps) {
   const { code, symbol } = useCurrency();
+  const [exportingPdf, setExportingPdf] = useState(false);
+  const [pdfError, setPdfError] = useState<string | null>(null);
 
   const balanceSummary = useMemo(() => {
     if (!balances) return null;
@@ -44,6 +49,18 @@ export default function BalancesTab({ groupName, balances, currentUserId }: Bala
 
     const safeName = groupName.trim().replace(/[^a-z0-9]+/gi, "-").replace(/^-+|-+$/g, "") || "group";
     downloadCsv(`${safeName}-balances.csv`, ["Member", `Net balance (${code})`, "Status"], rows);
+  }
+
+  async function handleExportPdf() {
+    setPdfError(null);
+    setExportingPdf(true);
+    try {
+      await downloadGroupSummaryPdf(groupId);
+    } catch (err) {
+      setPdfError(err instanceof Error ? err.message : "Failed to export PDF");
+    } finally {
+      setExportingPdf(false);
+    }
   }
 
   return (
@@ -74,7 +91,7 @@ export default function BalancesTab({ groupName, balances, currentUserId }: Bala
             </div>
           )}
 
-          <div className="mb-4 flex items-center justify-end">
+          <div className="mb-4 flex items-center justify-end gap-4">
             <button
               type="button"
               onClick={handleExportCsv}
@@ -82,7 +99,16 @@ export default function BalancesTab({ groupName, balances, currentUserId }: Bala
             >
               Export CSV
             </button>
+            <button
+              type="button"
+              onClick={handleExportPdf}
+              disabled={exportingPdf}
+              className="rounded-full font-sans text-sm font-semibold text-primary transition-colors hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-wait disabled:opacity-60"
+            >
+              {exportingPdf ? "Preparing PDF…" : "Export PDF summary"}
+            </button>
           </div>
+          {pdfError && <ErrorBanner className="mb-4" message={pdfError} />}
         </>
       )}
 
