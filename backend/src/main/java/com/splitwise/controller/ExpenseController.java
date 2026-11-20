@@ -52,6 +52,26 @@ public class ExpenseController {
         return ResponseEntity.ok(expenseService.respondToExpense(groupId, expenseId, currentUser.getUserId(), request));
     }
 
+    @GetMapping("/expenses/deleted")
+    public ResponseEntity<List<DeletedExpenseResponse>> listDeletedExpenses(@AuthenticationPrincipal AppUserDetails currentUser,
+                                                                              @PathVariable String groupId) {
+        return ResponseEntity.ok(expenseService.listDeletedExpenses(groupId, currentUser.getUserId()));
+    }
+
+    @GetMapping("/expenses/{expenseId}/history")
+    public ResponseEntity<List<ExpenseHistoryResponse>> getExpenseHistory(@AuthenticationPrincipal AppUserDetails currentUser,
+                                                                            @PathVariable String groupId,
+                                                                            @PathVariable String expenseId) {
+        return ResponseEntity.ok(expenseService.getExpenseHistory(groupId, expenseId, currentUser.getUserId()));
+    }
+
+    @PostMapping("/expenses/{expenseId}/restore")
+    public ResponseEntity<ExpenseResponse> restoreExpense(@AuthenticationPrincipal AppUserDetails currentUser,
+                                                            @PathVariable String groupId,
+                                                            @PathVariable String expenseId) {
+        return ResponseEntity.ok(expenseService.restoreExpense(groupId, expenseId, currentUser.getUserId()));
+    }
+
     @DeleteMapping("/expenses/{expenseId}")
     public ResponseEntity<Void> deleteExpense(@AuthenticationPrincipal AppUserDetails currentUser,
                                                @PathVariable String groupId,

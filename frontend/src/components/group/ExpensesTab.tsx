@@ -10,10 +10,12 @@ import CategoryBreakdownChart from "@/components/CategoryBreakdownChart";
 import SpendingTrendInsights from "@/components/SpendingTrendInsights";
 import ExpenseItem from "@/components/group/ExpenseItem";
 import LiveBillsSection from "@/components/group/LiveBillsSection";
+import DeletedExpenses from "@/components/group/DeletedExpenses";
 import { useCurrency } from "@/lib/currency";
 import { GroupMember } from "@/lib/groups";
 import {
   deleteExpense,
+  restoreExpense,
   formatCategory,
   ExpenseResponse,
   ExpenseCategory,
@@ -50,6 +52,9 @@ export default function ExpensesTab({
   const [expenseSearch, setExpenseSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<ExpenseCategory | null>(null);
   const [visibleExpenseCount, setVisibleExpenseCount] = useState(10);
+  const [deletedRefreshKey, setDeletedRefreshKey] = useState(0);
+  const [justDeleted, setJustDeleted] = useState<ExpenseResponse | null>(null);
+  const [undoing, setUndoing] = useState(false);
 
   async function handleExpenseSaved(expense: ExpenseResponse) {
     setShowExpenseForm(false);
@@ -74,7 +79,7 @@ export default function ExpensesTab({
   }
 
   async function handleDeleteExpense(expense: ExpenseResponse) {
-    if (!window.confirm(`Delete "${expense.description}"?`)) return;
+    if (!window.confirm(`Delete "${expense.description}"? You can restore it afterwards.`)) return;
     setExpenseActionError(null);
     setDeletingExpenseId(expense.id);
 
@@ -82,10 +87,33 @@ export default function ExpensesTab({
       await deleteExpense(groupId, expense.id);
       await onDerivedDataChanged();
       if (expenses) onExpensesChanged(expenses.filter((e) => e.id !== expense.id));
+      setJustDeleted(expense);
+      setDeletedRefreshKey((k) => k + 1);
     } catch (err) {
       setExpenseActionError(err instanceof Error ? err.message : "Failed to delete expense");
     } finally {
       setDeletingExpenseId(null);
+    }
+  }
+
+  // Shared by the "Undo" banner and the recently-deleted list: put the expense back everywhere.
+  async function handleRestored(restored: ExpenseResponse) {
+    setJustDeleted(null);
+    setDeletedRefreshKey((k) => k + 1);
+    await onDerivedDataChanged();
+    onExpensesChanged([restored, ...(expenses ?? []).filter((e) => e.id !== restored.id)]);
+  }
+
+  async function handleUndoDelete() {
+    if (!justDeleted) return;
+    setExpenseActionError(null);
+    setUndoing(true);
+    try {
+      await handleRestored(await restoreExpense(groupId, justDeleted.id));
+    } catch (err) {
+      setExpenseActionError(err instanceof Error ? err.message : "Failed to restore the expense");
+    } finally {
+      setUndoing(false);
     }
   }
 
@@ -167,6 +195,33 @@ export default function ExpensesTab({
 
       {expenseActionError && <ErrorBanner className="mb-4" message={expenseActionError} />}
 
+      {justDeleted && (
+        <div
+          role="status"
+          className="mb-4 flex items-center justify-between gap-3 rounded-xl bg-surface-muted px-3.5 py-2.5 font-sans text-sm text-ink"
+        >
+          <span className="min-w-0 truncate">Deleted “{justDeleted.description}”.</span>
+          <span className="flex shrink-0 items-center gap-3">
+            <button
+              type="button"
+              onClick={handleUndoDelete}
+              disabled={undoing}
+              className="rounded-full font-semibold text-primary transition-colors hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60"
+            >
+              {undoing ? "Restoring…" : "Undo"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setJustDeleted(null)}
+              aria-label="Dismiss"
+              className="rounded-full text-ink-muted transition-colors hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            >
+              ✕
+            </button>
+          </span>
+        </div>
+      )}
+
       {expenses !== null && expenses.length > 0 && (
         <div className="mb-4 flex flex-wrap items-center gap-2">
           <input
@@ -243,6 +298,13 @@ export default function ExpensesTab({
           )}
         </>
       )}
+
+      <DeletedExpenses
+        groupId={groupId}
+        currentUserId={currentUserId}
+        refreshKey={deletedRefreshKey}
+        onRestored={handleRestored}
+      />
     </div>
   );
 }

@@ -162,6 +162,34 @@ export function respondToExpense(
   });
 }
 
+export interface ExpenseHistoryEntry {
+  id: string;
+  action: "CREATED" | "EDITED" | "DELETED" | "RESTORED";
+  actorUserId: string;
+  actorName: string;
+  // Plain words, written when the change happened, e.g. "Amount Rs.30.00 to Rs.45.00; Added Bob".
+  summary: string;
+  createdAt: string;
+}
+
+export interface DeletedExpense {
+  expense: ExpenseResponse;
+  deletedByName: string;
+  deletedAt: string;
+}
+
+export function getExpenseHistory(groupId: string, expenseId: string): Promise<ExpenseHistoryEntry[]> {
+  return apiFetch<ExpenseHistoryEntry[]>(`/groups/${groupId}/expenses/${expenseId}/history`);
+}
+
+export function listDeletedExpenses(groupId: string): Promise<DeletedExpense[]> {
+  return apiFetch<DeletedExpense[]>(`/groups/${groupId}/expenses/deleted`);
+}
+
+export function restoreExpense(groupId: string, expenseId: string): Promise<ExpenseResponse> {
+  return apiFetch<ExpenseResponse>(`/groups/${groupId}/expenses/${expenseId}/restore`, { method: "POST" });
+}
+
 export function deleteExpense(groupId: string, expenseId: string): Promise<void> {
   return apiFetch<void>(`/groups/${groupId}/expenses/${expenseId}`, {
     method: "DELETE",

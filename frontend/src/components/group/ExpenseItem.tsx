@@ -4,6 +4,7 @@ import { useState } from "react";
 import Card from "@/components/Card";
 import Money from "@/components/Money";
 import ExpenseConfirmation from "@/components/group/ExpenseConfirmation";
+import ExpenseHistory from "@/components/group/ExpenseHistory";
 import ReceiptSection from "@/components/group/ReceiptSection";
 import { ExpenseResponse, formatCategory } from "@/lib/expenses";
 
@@ -31,6 +32,7 @@ export default function ExpenseItem({
   onReceiptChanged,
 }: ExpenseItemProps) {
   const [expanded, setExpanded] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
 
   // The payer's own share is never in question, so only the others' answers count.
   const others = expense.shares.filter((s) => s.userId !== expense.paidByUserId);
@@ -167,6 +169,24 @@ export default function ExpenseItem({
               </button>
             </div>
           )}
+
+          <div className="mt-3">
+            <button
+              type="button"
+              onClick={() => setShowHistory((h) => !h)}
+              aria-expanded={showHistory}
+              className="rounded-full font-sans text-xs font-semibold text-ink-muted transition-colors hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            >
+              {showHistory ? "Hide history" : "Show history"}
+            </button>
+            {showHistory && (
+              <ExpenseHistory
+                groupId={groupId}
+                expenseId={expense.id}
+                version={`${expense.description}|${expense.amount}|${expense.shares.length}`}
+              />
+            )}
+          </div>
 
           <ReceiptSection
             groupId={groupId}

@@ -135,7 +135,7 @@ public class ExpenseReceiptService {
     private Expense requireExpenseInGroup(String groupId, String expenseId, String requesterUserId) {
         Expense expense = expenseRepository.findById(expenseId)
                 .orElseThrow(() -> new ResourceNotFoundException("Expense not found"));
-        if (!expense.getGroup().getId().equals(groupId)) {
+        if (expense.getDeletedAt() != null || !expense.getGroup().getId().equals(groupId)) {
             throw new ResourceNotFoundException("Expense not found");
         }
         List<GroupMember> members = groupMemberRepository.findByGroupId(groupId);

@@ -62,6 +62,7 @@ class ExpenseServiceTest {
     @Mock private SettlementRepository settlementRepository;
     @Mock private NotificationService notificationService;
     @Mock private ExpenseReceiptRepository expenseReceiptRepository;
+    @Mock private ExpenseHistoryService expenseHistoryService;
 
     @InjectMocks
     private ExpenseService expenseService;
@@ -412,23 +413,120 @@ class ExpenseServiceTest {
                 .isInstanceOf(ForbiddenException.class);
     }
 
-    @Test
-    void deleteExpense_alsoDeletesAnyAttachedReceipt() {
+    // ---- delete / restore / history ----
+
+    private Expense deletableExpense() {
         Expense existing = Expense.builder()
                 .id("exp-1").group(group).paidBy(alice).description("Dinner")
                 .amount(new BigDecimal("30.00")).splitType(SplitType.EQUAL)
                 .category(ExpenseCategory.FOOD)
                 .build();
         when(expenseRepository.findById("exp-1")).thenReturn(java.util.Optional.of(existing));
-        com.splitwise.entity.ExpenseReceipt receipt = com.splitwise.entity.ExpenseReceipt.builder()
-                .id("receipt-1").expense(existing).contentType("image/png").fileName("r.png")
-                .data(new byte[]{1, 2, 3}).build();
-        when(expenseReceiptRepository.findByExpenseId("exp-1")).thenReturn(java.util.Optional.of(receipt));
+        return existing;
+    }
+
+    @Test
+    void deleteExpense_hidesItInsteadOfRemovingIt_andKeepsTheReceipt() {
+        Expense existing = deletableExpense();
 
         expenseService.deleteExpense(GROUP_ID, "exp-1", "alice");
 
-        org.mockito.Mockito.verify(expenseReceiptRepository).delete(receipt);
-        org.mockito.Mockito.verify(expenseRepository).delete(existing);
+        assertThat(existing.getDeletedAt()).isNotNull();
+        assertThat(existing.getDeletedBy()).isEqualTo(alice);
+        org.mockito.Mockito.verify(expenseRepository, org.mockito.Mockito.never()).delete(any(Expense.class));
+        org.mockito.Mockito.verify(expenseReceiptRepository, org.mockito.Mockito.never())
+                .delete(any(com.splitwise.entity.ExpenseReceipt.class));
+        org.mockito.Mockito.verify(expenseHistoryService).record(
+                org.mockito.ArgumentMatchers.eq(existing), org.mockito.ArgumentMatchers.eq(alice),
+                org.mockito.ArgumentMatchers.eq(com.splitwise.entity.ExpenseHistoryAction.DELETED),
+                org.mockito.ArgumentMatchers.contains("Deleted"));
+    }
+
+    @Test
+    void restoreExpense_bringsItBack_forThePayerOnly() {
+        Expense existing = deletableExpense();
+        existing.setDeletedAt(java.time.Instant.now());
+        existing.setDeletedBy(alice);
+
+        assertThatThrownBy(() -> expenseService.restoreExpense(GROUP_ID, "exp-1", "bob"))
+                .isInstanceOf(ForbiddenException.class);
+
+        expenseService.restoreExpense(GROUP_ID, "exp-1", "alice");
+
+        assertThat(existing.getDeletedAt()).isNull();
+        assertThat(existing.getDeletedBy()).isNull();
+        org.mockito.Mockito.verify(expenseHistoryService).record(
+                org.mockito.ArgumentMatchers.eq(existing), org.mockito.ArgumentMatchers.eq(alice),
+                org.mockito.ArgumentMatchers.eq(com.splitwise.entity.ExpenseHistoryAction.RESTORED),
+                org.mockito.ArgumentMatchers.anyString());
+    }
+
+    @Test
+    void restoreExpense_rejectsAnExpenseThatIsNotDeleted() {
+        deletableExpense();
+
+        assertThatThrownBy(() -> expenseService.restoreExpense(GROUP_ID, "exp-1", "alice"))
+                .isInstanceOf(BadRequestException.class);
+    }
+
+    @Test
+    void deletedExpense_cannotBeEditedDeletedAgainOrRespondedTo() {
+        Expense existing = deletableExpense();
+        existing.setDeletedAt(java.time.Instant.now());
+
+        assertThatThrownBy(() -> expenseService.deleteExpense(GROUP_ID, "exp-1", "alice"))
+                .isInstanceOf(com.splitwise.exception.ResourceNotFoundException.class);
+        assertThatThrownBy(() -> expenseService.updateExpense(GROUP_ID, "exp-1", "alice",
+                new UpdateExpenseRequest("x", new BigDecimal("1.00"), SplitType.EQUAL, null,
+                        List.of("alice"), null, null)))
+                .isInstanceOf(com.splitwise.exception.ResourceNotFoundException.class);
+        assertThatThrownBy(() -> expenseService.respondToExpense(GROUP_ID, "exp-1", "bob",
+                new com.splitwise.dto.ExpenseDtos.RespondToExpenseRequest(
+                        com.splitwise.entity.ShareStatus.CONFIRMED, null)))
+                .isInstanceOf(com.splitwise.exception.ResourceNotFoundException.class);
+    }
+
+    @Test
+    void updateExpense_logsWhatChangedInPlainWords() {
+        Expense existing = Expense.builder()
+                .id("exp-1").group(group).paidBy(alice).description("Dinner")
+                .amount(new BigDecimal("30.00")).splitType(SplitType.EQUAL).category(ExpenseCategory.FOOD)
+                .shares(new java.util.ArrayList<>(List.of(
+                        ExpenseShare.builder().user(alice).shareAmount(new BigDecimal("15.00")).build(),
+                        ExpenseShare.builder().user(bob).shareAmount(new BigDecimal("15.00")).build())))
+                .build();
+        when(expenseRepository.findById("exp-1")).thenReturn(java.util.Optional.of(existing));
+
+        expenseService.updateExpense(GROUP_ID, "exp-1", "alice", new UpdateExpenseRequest(
+                "Dinner out", new BigDecimal("45.00"), SplitType.EQUAL, null,
+                List.of("alice", "bob", "carol"), null, null));
+
+        org.mockito.ArgumentCaptor<String> summary = org.mockito.ArgumentCaptor.forClass(String.class);
+        org.mockito.Mockito.verify(expenseHistoryService).record(
+                org.mockito.ArgumentMatchers.eq(existing), org.mockito.ArgumentMatchers.eq(alice),
+                org.mockito.ArgumentMatchers.eq(com.splitwise.entity.ExpenseHistoryAction.EDITED), summary.capture());
+        assertThat(summary.getValue())
+                .contains("Description \"Dinner\" to \"Dinner out\"")
+                .contains("Amount")
+                .contains("30.00 to")
+                .contains("45.00")
+                .contains("Added Carol")
+                // 45.00 over three people is 15.00 each, the same as before, so no share changed.
+                .doesNotContain("Shares changed");
+    }
+
+    @Test
+    void createExpense_logsACreatedEntry() {
+        CreateExpenseRequest req = new CreateExpenseRequest(
+                "Dinner", new BigDecimal("90.00"), SplitType.EQUAL, null,
+                List.of("alice", "bob", "carol"), null);
+
+        expenseService.createExpense(GROUP_ID, "alice", req);
+
+        org.mockito.Mockito.verify(expenseHistoryService).record(
+                any(Expense.class), org.mockito.ArgumentMatchers.eq(alice),
+                org.mockito.ArgumentMatchers.eq(com.splitwise.entity.ExpenseHistoryAction.CREATED),
+                org.mockito.ArgumentMatchers.contains("90.00"));
     }
 
     // ---- Receipt flag on list ----

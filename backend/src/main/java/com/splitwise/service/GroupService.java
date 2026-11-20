@@ -12,6 +12,7 @@ import com.splitwise.exception.BadRequestException;
 import com.splitwise.exception.ForbiddenException;
 import com.splitwise.exception.ResourceNotFoundException;
 import com.splitwise.repository.ExpenseReceiptRepository;
+import com.splitwise.repository.ExpenseHistoryRepository;
 import com.splitwise.repository.ExpenseRepository;
 import com.splitwise.repository.GroupMemberRepository;
 import com.splitwise.repository.GroupRepository;
@@ -49,6 +50,7 @@ public class GroupService {
     private final ExpenseService expenseService;
     private final ExpenseReceiptRepository expenseReceiptRepository;
     private final TableBillRepository tableBillRepository;
+    private final ExpenseHistoryRepository expenseHistoryRepository;
 
     @Transactional
     public GroupResponse createGroup(String creatorUserId, CreateGroupRequest req) {
@@ -176,7 +178,9 @@ public class GroupService {
             throw new ForbiddenException("Only the group creator can delete this group");
         }
 
-        List<Expense> groupExpenses = expenseRepository.findByGroupId(groupId);
+        List<Expense> groupExpenses = expenseRepository.findByGroupIdIncludingDeleted(groupId);
+        expenseHistoryRepository.deleteAll(expenseHistoryRepository.findByExpenseIdIn(
+                groupExpenses.stream().map(Expense::getId).toList()));
         expenseReceiptRepository.deleteAll(expenseReceiptRepository.findByExpenseIdIn(
                 groupExpenses.stream().map(Expense::getId).toList()));
 

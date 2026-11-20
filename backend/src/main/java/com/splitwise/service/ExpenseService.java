@@ -3,12 +3,14 @@ package com.splitwise.service;
 import com.splitwise.dto.ExpenseDtos.*;
 import com.splitwise.entity.Expense;
 import com.splitwise.entity.ExpenseCategory;
+import com.splitwise.entity.ExpenseHistoryAction;
 import com.splitwise.entity.ExpenseShare;
 import com.splitwise.entity.Group;
 import com.splitwise.entity.GroupMember;
 import com.splitwise.entity.NotificationType;
 import com.splitwise.entity.Settlement;
 import com.splitwise.entity.ShareStatus;
+import com.splitwise.entity.SplitType;
 import com.splitwise.entity.User;
 import com.splitwise.exception.BadRequestException;
 import com.splitwise.exception.ForbiddenException;
@@ -55,6 +57,7 @@ public class ExpenseService {
     private final SettlementRepository settlementRepository;
     private final NotificationService notificationService;
     private final ExpenseReceiptRepository expenseReceiptRepository;
+    private final ExpenseHistoryService expenseHistoryService;
 
     @Transactional
     public ExpenseResponse createExpense(String groupId, String payerUserId, CreateExpenseRequest req) {
@@ -101,6 +104,11 @@ public class ExpenseService {
 
         expense = expenseRepository.save(expense);
 
+        expenseHistoryService.record(expense, memberUsersById.get(payerUserId), ExpenseHistoryAction.CREATED,
+                "Created for " + group.getCurrency().getSymbol() + req.amount().toPlainString()
+                        + " (" + req.splitType().name().toLowerCase() + " split, "
+                        + expense.getShares().size() + (expense.getShares().size() == 1 ? " person)" : " people)"));
+
         String payerName = memberUsersById.get(payerUserId).getName();
         try {
             for (ExpenseShare share : expense.getShares()) {
@@ -125,7 +133,7 @@ public class ExpenseService {
                 .orElseThrow(() -> new ResourceNotFoundException("Group not found"));
         Expense expense = expenseRepository.findById(expenseId)
                 .orElseThrow(() -> new ResourceNotFoundException("Expense not found"));
-        if (!expense.getGroup().getId().equals(groupId)) {
+        if (expense.getDeletedAt() != null || !expense.getGroup().getId().equals(groupId)) {
             throw new ResourceNotFoundException("Expense not found");
         }
         List<GroupMember> members = groupMemberRepository.findByGroupId(groupId);
@@ -151,6 +159,8 @@ public class ExpenseService {
                 }
             }
         }
+
+        ExpenseSnapshot before = snapshot(expense);
 
         expense.setDescription(req.description());
         expense.setAmount(req.amount());
@@ -178,6 +188,8 @@ public class ExpenseService {
         expense.getShares().addAll(newShares);
 
         expense = expenseRepository.save(expense);
+        expenseHistoryService.record(expense, memberUsersById.get(requesterUserId), ExpenseHistoryAction.EDITED,
+                describeChanges(before, snapshot(expense), expense.getGroup().getCurrency().getSymbol()));
         return toExpenseResponse(expense);
     }
 
@@ -187,7 +199,7 @@ public class ExpenseService {
                 .orElseThrow(() -> new ResourceNotFoundException("Group not found"));
         Expense expense = expenseRepository.findById(expenseId)
                 .orElseThrow(() -> new ResourceNotFoundException("Expense not found"));
-        if (!expense.getGroup().getId().equals(groupId)) {
+        if (expense.getDeletedAt() != null || !expense.getGroup().getId().equals(groupId)) {
             throw new ResourceNotFoundException("Expense not found");
         }
         List<GroupMember> members = groupMemberRepository.findByGroupId(groupId);
@@ -196,9 +208,14 @@ public class ExpenseService {
             throw new ForbiddenException("Only the person who paid can delete this expense");
         }
 
-        // No cascade declared — the FK from expense_receipts would otherwise block this delete.
-        expenseReceiptRepository.findByExpenseId(expenseId).ifPresent(expenseReceiptRepository::delete);
-        expenseRepository.delete(expense);
+        // Soft delete: hidden from balances and lists, but restorable. Its receipt is kept too.
+        User actor = members.stream().map(GroupMember::getUser)
+                .filter(u -> u.getId().equals(requesterUserId)).findFirst().orElseThrow();
+        expense.setDeletedAt(java.time.Instant.now());
+        expense.setDeletedBy(actor);
+        expenseRepository.save(expense);
+        expenseHistoryService.record(expense, actor, ExpenseHistoryAction.DELETED,
+                "Deleted (" + expense.getGroup().getCurrency().getSymbol() + expense.getAmount().toPlainString() + ")");
     }
 
     @Transactional(readOnly = true)
@@ -318,6 +335,113 @@ public class ExpenseService {
         return computeBalances(groupId, members);
     }
 
+    // ---- edit history ----
+
+    private record ExpenseSnapshot(String description, BigDecimal amount, SplitType splitType,
+                                   ExpenseCategory category, String paidById, String paidByName,
+                                   Map<String, BigDecimal> sharesByUser, Map<String, String> namesByUser) {}
+
+    private ExpenseSnapshot snapshot(Expense expense) {
+        Map<String, BigDecimal> shares = new java.util.LinkedHashMap<>();
+        Map<String, String> names = new java.util.LinkedHashMap<>();
+        for (ExpenseShare s : expense.getShares()) {
+            shares.put(s.getUser().getId(), s.getShareAmount());
+            names.put(s.getUser().getId(), s.getUser().getName());
+        }
+        return new ExpenseSnapshot(expense.getDescription(), expense.getAmount(), expense.getSplitType(),
+                expense.getCategory(), expense.getPaidBy().getId(), expense.getPaidBy().getName(), shares, names);
+    }
+
+    // A plain-words list of what an edit changed, e.g. "Amount Rs.40.00 to Rs.45.00; Added Bob".
+    private String describeChanges(ExpenseSnapshot before, ExpenseSnapshot after, String symbol) {
+        List<String> parts = new ArrayList<>();
+        if (!before.description().equals(after.description())) {
+            parts.add("Description \"" + before.description() + "\" to \"" + after.description() + "\"");
+        }
+        if (before.amount().compareTo(after.amount()) != 0) {
+            parts.add("Amount " + symbol + before.amount().toPlainString() + " to " + symbol + after.amount().toPlainString());
+        }
+        if (before.splitType() != after.splitType()) {
+            parts.add("Split " + before.splitType().name().toLowerCase() + " to " + after.splitType().name().toLowerCase());
+        }
+        if (before.category() != after.category()) {
+            parts.add("Category " + before.category().name().toLowerCase() + " to " + after.category().name().toLowerCase());
+        }
+        if (!before.paidById().equals(after.paidById())) {
+            parts.add("Paid by " + before.paidByName() + " to " + after.paidByName());
+        }
+
+        List<String> added = after.namesByUser().entrySet().stream()
+                .filter(e -> !before.sharesByUser().containsKey(e.getKey())).map(Map.Entry::getValue).toList();
+        List<String> removed = before.namesByUser().entrySet().stream()
+                .filter(e -> !after.sharesByUser().containsKey(e.getKey())).map(Map.Entry::getValue).toList();
+        if (!added.isEmpty()) parts.add("Added " + String.join(", ", added));
+        if (!removed.isEmpty()) parts.add("Removed " + String.join(", ", removed));
+
+        boolean sharesChanged = after.sharesByUser().entrySet().stream()
+                .anyMatch(e -> before.sharesByUser().containsKey(e.getKey())
+                        && before.sharesByUser().get(e.getKey()).compareTo(e.getValue()) != 0);
+        if (sharesChanged) parts.add("Shares changed");
+
+        return parts.isEmpty() ? "Saved with no changes" : String.join("; ", parts);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ExpenseHistoryResponse> getExpenseHistory(String groupId, String expenseId, String requesterUserId) {
+        groupRepository.findById(groupId)
+                .orElseThrow(() -> new ResourceNotFoundException("Group not found"));
+        Expense expense = expenseRepository.findById(expenseId)
+                .orElseThrow(() -> new ResourceNotFoundException("Expense not found"));
+        if (!expense.getGroup().getId().equals(groupId)) {
+            throw new ResourceNotFoundException("Expense not found");
+        }
+        ValidationUtil.requireMembership(groupMemberRepository.findByGroupId(groupId), requesterUserId);
+        return expenseHistoryService.list(expenseId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<DeletedExpenseResponse> listDeletedExpenses(String groupId, String requesterUserId) {
+        groupRepository.findById(groupId)
+                .orElseThrow(() -> new ResourceNotFoundException("Group not found"));
+        ValidationUtil.requireMembership(groupMemberRepository.findByGroupId(groupId), requesterUserId);
+        return expenseRepository.findDeletedByGroupId(groupId).stream()
+                .map(e -> new DeletedExpenseResponse(
+                        toExpenseResponse(e),
+                        e.getDeletedBy() != null ? e.getDeletedBy().getName() : "Someone",
+                        e.getDeletedAt()))
+                .toList();
+    }
+
+    // Undo a delete. The expense comes back exactly as it was, including everyone's confirmations.
+    @Transactional
+    public ExpenseResponse restoreExpense(String groupId, String expenseId, String requesterUserId) {
+        groupRepository.findById(groupId)
+                .orElseThrow(() -> new ResourceNotFoundException("Group not found"));
+        Expense expense = expenseRepository.findById(expenseId)
+                .orElseThrow(() -> new ResourceNotFoundException("Expense not found"));
+        if (!expense.getGroup().getId().equals(groupId)) {
+            throw new ResourceNotFoundException("Expense not found");
+        }
+        List<GroupMember> members = groupMemberRepository.findByGroupId(groupId);
+        ValidationUtil.requireMembership(members, requesterUserId);
+        if (expense.getDeletedAt() == null) {
+            throw new BadRequestException("This expense isn't deleted");
+        }
+        if (!expense.getPaidBy().getId().equals(requesterUserId)) {
+            throw new ForbiddenException("Only the person who paid can restore this expense");
+        }
+
+        expense.setDeletedAt(null);
+        expense.setDeletedBy(null);
+        expense = expenseRepository.save(expense);
+
+        User actor = members.stream().map(GroupMember::getUser)
+                .filter(u -> u.getId().equals(requesterUserId)).findFirst().orElseThrow();
+        expenseHistoryService.record(expense, actor, ExpenseHistoryAction.RESTORED,
+                "Restored (" + expense.getGroup().getCurrency().getSymbol() + expense.getAmount().toPlainString() + ")");
+        return toExpenseResponse(expense);
+    }
+
     // A disputed share is left out of the balances (on both sides, so they still add up to zero)
     // until the payer edits or deletes the expense; it is reported separately as disputedAmount.
     private List<BalanceResponse> computeBalances(String groupId, List<GroupMember> members) {
@@ -378,7 +502,7 @@ public class ExpenseService {
                 .orElseThrow(() -> new ResourceNotFoundException("Group not found"));
         Expense expense = expenseRepository.findById(expenseId)
                 .orElseThrow(() -> new ResourceNotFoundException("Expense not found"));
-        if (!expense.getGroup().getId().equals(groupId)) {
+        if (expense.getDeletedAt() != null || !expense.getGroup().getId().equals(groupId)) {
             throw new ResourceNotFoundException("Expense not found");
         }
         ValidationUtil.requireMembership(groupMemberRepository.findByGroupId(groupId), userId);

@@ -1,6 +1,7 @@
 package com.splitwise.dto;
 
 import com.splitwise.entity.ExpenseCategory;
+import com.splitwise.entity.ExpenseHistoryAction;
 import com.splitwise.entity.ShareStatus;
 import com.splitwise.entity.SplitType;
 import jakarta.validation.Valid;
@@ -74,6 +75,21 @@ public class ExpenseDtos {
             Instant createdAt,
             boolean hasReceipt,
             List<ExpenseShareResponse> shares
+    ) {}
+
+    public record ExpenseHistoryResponse(
+            String id,
+            ExpenseHistoryAction action,
+            String actorUserId,
+            String actorName,
+            String summary,
+            Instant createdAt
+    ) {}
+
+    public record DeletedExpenseResponse(
+            ExpenseResponse expense,
+            String deletedByName,
+            Instant deletedAt
     ) {}
 
     public record BalanceResponse(
