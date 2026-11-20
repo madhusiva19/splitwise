@@ -21,6 +21,7 @@ import com.splitwise.util.ValidationUtil;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionOperations;
@@ -46,6 +47,10 @@ public class RecurringExpenseService {
     private final ExpenseService expenseService;
     private final NotificationService notificationService;
     private final TransactionOperations transactionOperations;
+
+    // Not final, so Lombok leaves it out of the constructor and tests get the default.
+    @Value("${app.recurring.max-consecutive-failures:3}")
+    private int maxConsecutiveFailures = 3;
 
     @Transactional
     public RecurringExpenseResponse createTemplate(String groupId, String creatorUserId, CreateRecurringExpenseRequest req) {
@@ -115,6 +120,11 @@ public class RecurringExpenseService {
     // Deliberately not @Transactional: each template runs in its own transaction, so one bad
     // template (e.g. a participant who has since left the group) only rolls back itself. It
     // stays due and is retried on the next run instead of blocking every other group's expenses.
+    //
+    // A *permanent* failure (the app rejected the expense: bad participant, no membership,
+    // missing group) is counted; after maxConsecutiveFailures in a row the template is paused
+    // and its creator is told why. Anything else (DB blip, timeout) is treated as transient:
+    // logged and retried without counting, so an outage can't silently switch templates off.
     public void processDueTemplates() {
         List<String> dueTemplateIds = recurringExpenseTemplateRepository.findByActiveTrueAndNextRunAtBefore(Instant.now())
                 .stream()
@@ -123,13 +133,18 @@ public class RecurringExpenseService {
 
         int createdCount = 0;
         int failedCount = 0;
+        int pausedCount = 0;
         for (String templateId : dueTemplateIds) {
             DueRunResult result;
             try {
                 result = transactionOperations.execute(status -> runTemplate(templateId));
             } catch (Exception e) {
                 failedCount++;
-                log.error("Recurring expense template {} failed; it will be retried on the next run", templateId, e);
+                if (isPermanentFailure(e)) {
+                    if (recordPermanentFailure(templateId, e)) pausedCount++;
+                } else {
+                    log.error("Recurring expense template {} failed; it will be retried on the next run", templateId, e);
+                }
                 continue;
             }
             if (result == null) continue; // deactivated or already advanced since the query ran
@@ -138,8 +153,67 @@ public class RecurringExpenseService {
             notifyParticipants(result);
         }
 
-        log.info("Recurring expense job: auto-created {} expense(s) from {} due template(s), {} failed",
-                createdCount, dueTemplateIds.size(), failedCount);
+        log.info("Recurring expense job: auto-created {} expense(s) from {} due template(s), {} failed, {} paused",
+                createdCount, dueTemplateIds.size(), failedCount, pausedCount);
+    }
+
+    static boolean isPermanentFailure(Throwable e) {
+        return e instanceof BadRequestException
+                || e instanceof ForbiddenException
+                || e instanceof ResourceNotFoundException;
+    }
+
+    // What the creator needs to be told, captured inside the failure-recording transaction.
+    private record PausedTemplate(String templateId, String groupId, String creatorUserId, String description,
+                                  String reason) {}
+
+    /** Records one permanent failure in its own transaction. Returns true if this paused the template. */
+    private boolean recordPermanentFailure(String templateId, Exception cause) {
+        String reason = truncate(cause.getMessage() == null ? cause.getClass().getSimpleName() : cause.getMessage(), 255);
+        PausedTemplate paused;
+        try {
+            paused = transactionOperations.execute(status -> {
+                RecurringExpenseTemplate template = recurringExpenseTemplateRepository.findById(templateId).orElse(null);
+                if (template == null || !template.isActive()) return null;
+
+                template.setConsecutiveFailures(template.getConsecutiveFailures() + 1);
+                template.setLastFailureReason(reason);
+                boolean pause = template.getConsecutiveFailures() >= maxConsecutiveFailures;
+                if (pause) {
+                    template.setActive(false);
+                    template.setDeactivatedReason(truncate(
+                            "Paused after " + template.getConsecutiveFailures() + " failed runs: " + reason, 255));
+                }
+                recurringExpenseTemplateRepository.save(template);
+                return pause
+                        ? new PausedTemplate(template.getId(), template.getGroup().getId(),
+                                template.getCreatedBy().getId(), template.getDescription(), reason)
+                        : null;
+            });
+        } catch (Exception e) {
+            log.error("Could not record failure for recurring expense template {}", templateId, e);
+            return false;
+        }
+
+        if (paused == null) {
+            log.warn("Recurring expense template {} failed ({}); it will be retried on the next run", templateId, reason);
+            return false;
+        }
+
+        log.warn("Recurring expense template {} paused after {} consecutive failures: {}",
+                templateId, maxConsecutiveFailures, reason);
+        try {
+            notificationService.notify(paused.creatorUserId(), NotificationType.RECURRING_EXPENSE_PAUSED,
+                    truncate("Recurring expense \"" + paused.description() + "\" was paused: " + paused.reason(), 255),
+                    paused.groupId());
+        } catch (Exception e) {
+            log.warn("Failed to send RECURRING_EXPENSE_PAUSED notification for template {}", templateId, e);
+        }
+        return true;
+    }
+
+    private static String truncate(String s, int max) {
+        return s.length() <= max ? s : s.substring(0, max - 1) + "…";
     }
 
     // What the notifications need, captured inside the transaction so nothing lazy is touched
@@ -166,6 +240,8 @@ public class RecurringExpenseService {
         expenseService.createExpense(template.getGroup().getId(), template.getPaidBy().getId(), expenseRequest);
 
         template.setNextRunAt(computeNextRun(template.getNextRunAt(), template.getFrequency(), anchorDayOf(template)));
+        template.setConsecutiveFailures(0);
+        template.setLastFailureReason(null);
         recurringExpenseTemplateRepository.save(template);
 
         return new DueRunResult(
@@ -230,7 +306,10 @@ public class RecurringExpenseService {
                 template.getNextRunAt(),
                 template.isActive(),
                 template.getCreatedAt(),
-                template.getCreatedBy().getId()
+                template.getCreatedBy().getId(),
+                template.getConsecutiveFailures(),
+                template.getLastFailureReason(),
+                template.getDeactivatedReason()
         );
     }
 }

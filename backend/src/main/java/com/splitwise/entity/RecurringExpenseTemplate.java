@@ -64,6 +64,19 @@ public class RecurringExpenseTemplate {
     @Column(nullable = false)
     private boolean active = true;
 
+    // Permanent failures in a row (reset on success). At the configured limit the scheduler
+    // pauses the template and tells its creator why.
+    @Builder.Default
+    @Column(name = "consecutive_failures", nullable = false)
+    private int consecutiveFailures = 0;
+
+    @Column(name = "last_failure_reason", length = 255)
+    private String lastFailureReason;
+
+    // Set when the scheduler (not a person) switched the template off.
+    @Column(name = "deactivated_reason", length = 255)
+    private String deactivatedReason;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 

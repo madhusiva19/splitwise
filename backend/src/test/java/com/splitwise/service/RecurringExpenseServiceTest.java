@@ -246,11 +246,73 @@ class RecurringExpenseServiceTest {
         verify(expenseService, times(3)).createExpense(eq(GROUP_ID), eq(payer.getId()), any());
         assertThat(first.getNextRunAt()).isEqualTo(Instant.parse("2025-03-10T09:00:00Z"));
         assertThat(last.getNextRunAt()).isEqualTo(Instant.parse("2025-03-12T09:00:00Z"));
-        // The failed one is left due, so the next run retries it.
+        // The failed one is left due, so the next run retries it; the failure is counted.
         assertThat(broken.getNextRunAt()).isEqualTo(Instant.parse("2025-03-04T09:00:00Z"));
-        verify(recurringExpenseTemplateRepository, never()).save(broken);
+        assertThat(broken.getConsecutiveFailures()).isEqualTo(1);
+        assertThat(broken.isActive()).isTrue();
         // ...and only the two that succeeded notify anyone.
         verify(notificationService, times(2)).notify(eq(participant.getId()), eq(NotificationType.RECURRING_EXPENSE_CREATED), anyString(), eq(GROUP_ID));
+        verify(notificationService, never()).notify(anyString(), eq(NotificationType.RECURRING_EXPENSE_PAUSED), anyString(), anyString());
+    }
+
+    // ---- repeated failures ----
+
+    @Test
+    void processDueTemplates_pausesTemplateAfterThirdConsecutivePermanentFailure() {
+        RecurringExpenseTemplate broken = template("t1", RecurrenceFrequency.WEEKLY, Instant.parse("2025-03-03T09:00:00Z"));
+        broken.setConsecutiveFailures(2);
+        dueTemplates(broken);
+        when(expenseService.createExpense(anyString(), anyString(), any()))
+                .thenThrow(new BadRequestException("User participant is not a member of this group"));
+
+        recurringExpenseService.processDueTemplates();
+
+        assertThat(broken.isActive()).isFalse();
+        assertThat(broken.getConsecutiveFailures()).isEqualTo(3);
+        assertThat(broken.getLastFailureReason()).isEqualTo("User participant is not a member of this group");
+        assertThat(broken.getDeactivatedReason()).startsWith("Paused after 3 failed runs");
+        ArgumentCaptor<String> message = ArgumentCaptor.forClass(String.class);
+        verify(notificationService).notify(eq(payer.getId()), eq(NotificationType.RECURRING_EXPENSE_PAUSED),
+                message.capture(), eq(GROUP_ID));
+        assertThat(message.getValue()).contains("Rent t1").contains("not a member");
+    }
+
+    @Test
+    void processDueTemplates_transientFailureIsNotCounted() {
+        RecurringExpenseTemplate rent = template("t1", RecurrenceFrequency.WEEKLY, Instant.parse("2025-03-03T09:00:00Z"));
+        rent.setConsecutiveFailures(2);
+        dueTemplates(rent);
+        when(expenseService.createExpense(anyString(), anyString(), any()))
+                .thenThrow(new RuntimeException("connection reset"));
+
+        recurringExpenseService.processDueTemplates();
+
+        assertThat(rent.isActive()).isTrue();
+        assertThat(rent.getConsecutiveFailures()).isEqualTo(2);
+        verify(recurringExpenseTemplateRepository, never()).save(rent);
+        verify(notificationService, never()).notify(anyString(), any(), anyString(), anyString());
+    }
+
+    @Test
+    void processDueTemplates_successResetsTheFailureCount() {
+        RecurringExpenseTemplate rent = template("t1", RecurrenceFrequency.WEEKLY, Instant.parse("2025-03-03T09:00:00Z"));
+        rent.setConsecutiveFailures(2);
+        rent.setLastFailureReason("earlier problem");
+        dueTemplates(rent);
+
+        recurringExpenseService.processDueTemplates();
+
+        assertThat(rent.getConsecutiveFailures()).isZero();
+        assertThat(rent.getLastFailureReason()).isNull();
+        assertThat(rent.isActive()).isTrue();
+    }
+
+    @Test
+    void permanentFailureClassification() {
+        assertThat(RecurringExpenseService.isPermanentFailure(new BadRequestException("x"))).isTrue();
+        assertThat(RecurringExpenseService.isPermanentFailure(new com.splitwise.exception.ForbiddenException("x"))).isTrue();
+        assertThat(RecurringExpenseService.isPermanentFailure(new com.splitwise.exception.ResourceNotFoundException("x"))).isTrue();
+        assertThat(RecurringExpenseService.isPermanentFailure(new IllegalStateException("x"))).isFalse();
     }
 
     @Test

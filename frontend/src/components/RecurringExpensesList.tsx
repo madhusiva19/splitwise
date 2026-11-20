@@ -33,6 +33,7 @@ function RecurringExpenseItem({
 }) {
   const [deactivating, setDeactivating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const paused = !template.active && template.deactivatedReason !== null;
 
   async function handleDeactivate() {
     if (!window.confirm("Stop this recurring expense?")) return;
@@ -58,12 +59,14 @@ function RecurringExpenseItem({
             </span>
           </div>
           <p className="font-sans text-xs text-ink-muted">
-            {formatFrequency(template.frequency)} · Next: {formatNextRunAt(template.nextRunAt)}
+            {paused
+              ? `${formatFrequency(template.frequency)} · Paused`
+              : `${formatFrequency(template.frequency)} · Next: ${formatNextRunAt(template.nextRunAt)}`}
           </p>
         </div>
         <div className="flex flex-col items-end gap-2">
           <Money amount={template.amount} />
-          {canDeactivate && (
+          {canDeactivate && !paused && (
             <button
               type="button"
               onClick={handleDeactivate}
@@ -75,6 +78,19 @@ function RecurringExpenseItem({
           )}
         </div>
       </div>
+      {paused ? (
+        <p role="status" className="mt-3 rounded-xl bg-negative/10 px-3 py-2 font-sans text-xs text-negative">
+          {template.deactivatedReason}. Fix the cause (for example, a member who left) and set it up again.
+        </p>
+      ) : (
+        template.consecutiveFailures > 0 &&
+        template.lastFailureReason && (
+          <p role="status" className="mt-3 rounded-xl bg-negative/10 px-3 py-2 font-sans text-xs text-negative">
+            The last {template.consecutiveFailures === 1 ? "run" : `${template.consecutiveFailures} runs`} failed:{" "}
+            {template.lastFailureReason}. It will retry, and pause if it keeps failing.
+          </p>
+        )
+      )}
       {error && <ErrorBanner className="mt-2" message={error} />}
     </Card>
   );
@@ -86,7 +102,9 @@ export default function RecurringExpensesList({
   currentUserId,
   onDeactivated,
 }: RecurringExpensesListProps) {
-  const active = templates.filter((t) => t.active);
+  // Cancelled templates stay hidden; ones the scheduler paused are shown so people learn why
+  // the expense stopped appearing.
+  const active = templates.filter((t) => t.active || t.deactivatedReason);
 
   if (active.length === 0) {
     return (

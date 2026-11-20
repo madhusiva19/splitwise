@@ -23,6 +23,11 @@ export interface RecurringExpenseResponse {
   active: boolean;
   createdAt: string;
   createdByUserId: string;
+  /** Permanent failures in a row; the scheduler pauses the template at the server's limit. */
+  consecutiveFailures: number;
+  lastFailureReason: string | null;
+  /** Set when the scheduler paused it after repeated failures (not when a person cancelled it). */
+  deactivatedReason: string | null;
 }
 
 export function createRecurringExpense(

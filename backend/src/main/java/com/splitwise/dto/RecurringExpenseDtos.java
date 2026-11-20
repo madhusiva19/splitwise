@@ -32,6 +32,10 @@ public class RecurringExpenseDtos {
             Instant nextRunAt,
             boolean active,
             Instant createdAt,
-            String createdByUserId
+            String createdByUserId,
+            int consecutiveFailures,
+            String lastFailureReason,
+            // Non-null when the scheduler paused it after repeated failures.
+            String deactivatedReason
     ) {}
 }
