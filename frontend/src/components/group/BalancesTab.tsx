@@ -8,17 +8,29 @@ import ErrorBanner from "@/components/ErrorBanner";
 import { CardListSkeleton } from "@/components/Skeleton";
 import { downloadCsv } from "@/lib/csv";
 import { useCurrency } from "@/lib/currency";
-import { BalanceResponse } from "@/lib/expenses";
-import { downloadGroupSummaryPdf } from "@/lib/groups";
+import DebtDiagram from "@/components/group/DebtDiagram";
+import { BalanceResponse, ExpenseResponse, SettlementSuggestion } from "@/lib/expenses";
+import { downloadGroupSummaryPdf, GroupMember } from "@/lib/groups";
 
 interface BalancesTabProps {
   groupId: string;
   groupName: string;
   balances: BalanceResponse[] | null;
   currentUserId: string;
+  members: GroupMember[];
+  expenses: ExpenseResponse[] | null;
+  suggestions: SettlementSuggestion[] | null;
 }
 
-export default function BalancesTab({ groupId, groupName, balances, currentUserId }: BalancesTabProps) {
+export default function BalancesTab({
+  groupId,
+  groupName,
+  balances,
+  currentUserId,
+  members,
+  expenses,
+  suggestions,
+}: BalancesTabProps) {
   const { code, symbol } = useCurrency();
   const [exportingPdf, setExportingPdf] = useState(false);
   const [pdfError, setPdfError] = useState<string | null>(null);
@@ -109,6 +121,8 @@ export default function BalancesTab({ groupId, groupName, balances, currentUserI
             </button>
           </div>
           {pdfError && <ErrorBanner className="mb-4" message={pdfError} />}
+
+          <DebtDiagram groupId={groupId} members={members} expenses={expenses} balances={balances} suggestions={suggestions} />
         </>
       )}
 

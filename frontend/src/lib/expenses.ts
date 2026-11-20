@@ -172,6 +172,10 @@ export function remindSettlement(groupId: string, req: RemindSettlementRequest):
   });
 }
 
+export function listSettlements(groupId: string): Promise<SettlementResponse[]> {
+  return apiFetch<SettlementResponse[]>(`/groups/${groupId}/settlements`);
+}
+
 export function getCategoryBreakdown(groupId: string): Promise<CategoryBreakdown[]> {
   return apiFetch<CategoryBreakdown[]>(`/groups/${groupId}/categories/breakdown`);
 }

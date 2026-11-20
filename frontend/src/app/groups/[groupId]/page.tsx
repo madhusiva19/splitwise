@@ -209,7 +209,15 @@ export default function GroupDetailPage() {
       )}
 
       {tab === "balances" && (
-        <BalancesTab groupId={groupId} groupName={group.name} balances={balances} currentUserId={currentUserId} />
+        <BalancesTab
+          groupId={groupId}
+          groupName={group.name}
+          balances={balances}
+          currentUserId={currentUserId}
+          members={group.members}
+          expenses={expenses}
+          suggestions={settlements}
+        />
       )}
 
       {tab === "settle" && (
