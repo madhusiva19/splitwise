@@ -8,6 +8,7 @@ import com.splitwise.entity.Group;
 import com.splitwise.entity.GroupMember;
 import com.splitwise.entity.NotificationType;
 import com.splitwise.entity.Settlement;
+import com.splitwise.entity.ShareStatus;
 import com.splitwise.entity.User;
 import com.splitwise.exception.BadRequestException;
 import com.splitwise.exception.ForbiddenException;
@@ -95,6 +96,7 @@ public class ExpenseService {
             case PERCENTAGE -> buildPercentageShares(expense, req.amount(), req.shares(), memberUsersById);
             case WEIGHTED -> buildWeightedShares(expense, req.amount(), req.participantUserIds(), memberUsersById, weightsById);
         };
+        confirmPayersOwnShare(shares, payerUserId);
         expense.setShares(shares);
 
         expense = expenseRepository.save(expense);
@@ -169,6 +171,7 @@ public class ExpenseService {
             case PERCENTAGE -> buildPercentageShares(expense, req.amount(), req.shares(), memberUsersById);
             case WEIGHTED -> buildWeightedShares(expense, req.amount(), req.participantUserIds(), memberUsersById, weightsById);
         };
+        confirmPayersOwnShare(newShares, expense.getPaidBy().getId());
         // Mutate the managed collection in place rather than reassigning it, so Hibernate's
         // orphanRemoval actually deletes the shares that are no longer present.
         expense.getShares().clear();
@@ -315,12 +318,27 @@ public class ExpenseService {
         return computeBalances(groupId, members);
     }
 
+    // A disputed share is left out of the balances (on both sides, so they still add up to zero)
+    // until the payer edits or deletes the expense; it is reported separately as disputedAmount.
     private List<BalanceResponse> computeBalances(String groupId, List<GroupMember> members) {
-        Map<String, BigDecimal> paidByUser = expenseRepository.findByGroupId(groupId).stream()
-                .collect(Collectors.groupingBy(e -> e.getPaidBy().getId(),
-                        Collectors.reducing(BigDecimal.ZERO, Expense::getAmount, BigDecimal::add)));
+        List<ExpenseShare> allShares = expenseShareRepository.findByExpense_Group_Id(groupId);
+        List<ExpenseShare> disputed = allShares.stream()
+                .filter(s -> s.getStatus() == ShareStatus.DISPUTED)
+                .toList();
 
-        Map<String, BigDecimal> owedByUser = expenseShareRepository.findByExpense_Group_Id(groupId).stream()
+        Map<String, BigDecimal> paidByUser = new java.util.HashMap<>(expenseRepository.findByGroupId(groupId).stream()
+                .collect(Collectors.groupingBy(e -> e.getPaidBy().getId(),
+                        Collectors.reducing(BigDecimal.ZERO, Expense::getAmount, BigDecimal::add))));
+        Map<String, BigDecimal> disputedByUser = new java.util.HashMap<>();
+        for (ExpenseShare s : disputed) {
+            String payerId = s.getExpense().getPaidBy().getId();
+            paidByUser.merge(payerId, s.getShareAmount().negate(), BigDecimal::add);
+            disputedByUser.merge(payerId, s.getShareAmount(), BigDecimal::add);
+            disputedByUser.merge(s.getUser().getId(), s.getShareAmount(), BigDecimal::add);
+        }
+
+        Map<String, BigDecimal> owedByUser = allShares.stream()
+                .filter(s -> s.getStatus() != ShareStatus.DISPUTED)
                 .collect(Collectors.groupingBy(s -> s.getUser().getId(),
                         Collectors.reducing(BigDecimal.ZERO, ExpenseShare::getShareAmount, BigDecimal::add)));
 
@@ -340,9 +358,62 @@ public class ExpenseService {
                     BigDecimal settledReceived = settledReceivedByUser.getOrDefault(userId, BigDecimal.ZERO);
                     BigDecimal settledPaid = settledPaidByUser.getOrDefault(userId, BigDecimal.ZERO);
                     BigDecimal netBalance = paid.subtract(owed).subtract(settledReceived).add(settledPaid);
-                    return new BalanceResponse(userId, m.getUser().getName(), netBalance);
+                    return new BalanceResponse(userId, m.getUser().getName(), netBalance,
+                            disputedByUser.getOrDefault(userId, BigDecimal.ZERO));
                 })
                 .toList();
+    }
+
+    private void confirmPayersOwnShare(List<ExpenseShare> shares, String payerUserId) {
+        shares.stream()
+                .filter(s -> s.getUser().getId().equals(payerUserId))
+                .forEach(s -> s.setStatus(ShareStatus.CONFIRMED));
+    }
+
+    // A participant confirms their share or disputes it (with a reason). The payer is told about
+    // disputes. Editing the expense resets everyone to PENDING, since the numbers may have changed.
+    @Transactional
+    public ExpenseResponse respondToExpense(String groupId, String expenseId, String userId, RespondToExpenseRequest req) {
+        groupRepository.findById(groupId)
+                .orElseThrow(() -> new ResourceNotFoundException("Group not found"));
+        Expense expense = expenseRepository.findById(expenseId)
+                .orElseThrow(() -> new ResourceNotFoundException("Expense not found"));
+        if (!expense.getGroup().getId().equals(groupId)) {
+            throw new ResourceNotFoundException("Expense not found");
+        }
+        ValidationUtil.requireMembership(groupMemberRepository.findByGroupId(groupId), userId);
+
+        if (req.status() == ShareStatus.PENDING) {
+            throw new BadRequestException("Choose to confirm or dispute this expense");
+        }
+        if (expense.getPaidBy().getId().equals(userId)) {
+            throw new BadRequestException("You paid for this expense, so there is nothing for you to confirm");
+        }
+        ExpenseShare share = expense.getShares().stream()
+                .filter(s -> s.getUser().getId().equals(userId))
+                .findFirst()
+                .orElseThrow(() -> new BadRequestException("You're not part of this expense"));
+
+        String reason = req.reason() == null ? null : req.reason().trim();
+        if (req.status() == ShareStatus.DISPUTED && (reason == null || reason.isEmpty())) {
+            throw new BadRequestException("Say what looks wrong so the payer can fix it");
+        }
+
+        share.setStatus(req.status());
+        share.setDisputeReason(req.status() == ShareStatus.DISPUTED ? reason : null);
+        share.setRespondedAt(java.time.Instant.now());
+        expense = expenseRepository.save(expense);
+
+        if (req.status() == ShareStatus.DISPUTED) {
+            try {
+                notificationService.notify(expense.getPaidBy().getId(), NotificationType.EXPENSE_DISPUTED,
+                        share.getUser().getName() + " disputed \"" + expense.getDescription() + "\": " + reason,
+                        groupId);
+            } catch (Exception e) {
+                log.warn("Failed to send EXPENSE_DISPUTED notification for expense {}", expenseId, e);
+            }
+        }
+        return toExpenseResponse(expense);
     }
 
     @Transactional
@@ -578,7 +649,8 @@ public class ExpenseService {
 
     private ExpenseResponse toExpenseResponse(Expense expense, boolean hasReceipt) {
         List<ExpenseShareResponse> shareResponses = expense.getShares().stream()
-                .map(s -> new ExpenseShareResponse(s.getUser().getId(), s.getUser().getName(), s.getShareAmount()))
+                .map(s -> new ExpenseShareResponse(s.getUser().getId(), s.getUser().getName(), s.getShareAmount(),
+                        s.getStatus(), s.getDisputeReason()))
                 .toList();
 
         return new ExpenseResponse(

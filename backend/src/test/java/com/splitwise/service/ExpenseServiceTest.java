@@ -128,6 +128,116 @@ class ExpenseServiceTest {
         assertThat(total).isEqualByComparingTo(req.amount());
     }
 
+    // ---- confirm / dispute ----
+
+    private Expense dinnerPaidByAlice() {
+        Expense expense = Expense.builder()
+                .id("exp-1").group(group).paidBy(alice).amount(new BigDecimal("90.00"))
+                .description("Dinner").splitType(SplitType.EQUAL).category(ExpenseCategory.FOOD)
+                .build();
+        expense.setShares(new java.util.ArrayList<>(List.of(
+                ExpenseShare.builder().expense(expense).user(alice).shareAmount(new BigDecimal("30.00"))
+                        .status(com.splitwise.entity.ShareStatus.CONFIRMED).build(),
+                ExpenseShare.builder().expense(expense).user(bob).shareAmount(new BigDecimal("30.00")).build(),
+                ExpenseShare.builder().expense(expense).user(carol).shareAmount(new BigDecimal("30.00")).build())));
+        when(expenseRepository.findById("exp-1")).thenReturn(java.util.Optional.of(expense));
+        when(expenseRepository.findByGroupId(GROUP_ID)).thenReturn(List.of(expense));
+        when(expenseShareRepository.findByExpense_Group_Id(GROUP_ID)).thenReturn(expense.getShares());
+        when(settlementRepository.findByGroupId(GROUP_ID)).thenReturn(List.of());
+        return expense;
+    }
+
+    @Test
+    void newExpense_startsPendingExceptThePayersOwnShare() {
+        CreateExpenseRequest req = new CreateExpenseRequest(
+                "Dinner", new BigDecimal("90.00"), SplitType.EQUAL, null,
+                List.of("alice", "bob", "carol"), null);
+
+        ExpenseResponse resp = expenseService.createExpense(GROUP_ID, "alice", req);
+
+        assertThat(resp.shares()).filteredOn(s -> s.userId().equals("alice"))
+                .allSatisfy(s -> assertThat(s.status()).isEqualTo(com.splitwise.entity.ShareStatus.CONFIRMED));
+        assertThat(resp.shares()).filteredOn(s -> !s.userId().equals("alice"))
+                .allSatisfy(s -> assertThat(s.status()).isEqualTo(com.splitwise.entity.ShareStatus.PENDING));
+    }
+
+    @Test
+    void disputingAShare_recordsTheReasonAndNotifiesThePayer() {
+        dinnerPaidByAlice();
+
+        ExpenseResponse resp = expenseService.respondToExpense(GROUP_ID, "exp-1", "bob",
+                new com.splitwise.dto.ExpenseDtos.RespondToExpenseRequest(
+                        com.splitwise.entity.ShareStatus.DISPUTED, "  I wasn't there  "));
+
+        var bobShare = resp.shares().stream().filter(s -> s.userId().equals("bob")).findFirst().orElseThrow();
+        assertThat(bobShare.status()).isEqualTo(com.splitwise.entity.ShareStatus.DISPUTED);
+        assertThat(bobShare.disputeReason()).isEqualTo("I wasn't there");
+        org.mockito.Mockito.verify(notificationService).notify(
+                org.mockito.ArgumentMatchers.eq("alice"),
+                org.mockito.ArgumentMatchers.eq(com.splitwise.entity.NotificationType.EXPENSE_DISPUTED),
+                org.mockito.ArgumentMatchers.contains("Bob disputed"),
+                org.mockito.ArgumentMatchers.eq(GROUP_ID));
+    }
+
+    @Test
+    void confirmingAfterDisputing_clearsTheReason() {
+        dinnerPaidByAlice();
+        expenseService.respondToExpense(GROUP_ID, "exp-1", "bob",
+                new com.splitwise.dto.ExpenseDtos.RespondToExpenseRequest(
+                        com.splitwise.entity.ShareStatus.DISPUTED, "wrong"));
+
+        ExpenseResponse resp = expenseService.respondToExpense(GROUP_ID, "exp-1", "bob",
+                new com.splitwise.dto.ExpenseDtos.RespondToExpenseRequest(
+                        com.splitwise.entity.ShareStatus.CONFIRMED, null));
+
+        var bobShare = resp.shares().stream().filter(s -> s.userId().equals("bob")).findFirst().orElseThrow();
+        assertThat(bobShare.status()).isEqualTo(com.splitwise.entity.ShareStatus.CONFIRMED);
+        assertThat(bobShare.disputeReason()).isNull();
+    }
+
+    @Test
+    void dispute_needsAReason_andPayerOrOutsiderCannotRespond() {
+        dinnerPaidByAlice();
+        var dispute = com.splitwise.entity.ShareStatus.DISPUTED;
+
+        assertThatThrownBy(() -> expenseService.respondToExpense(GROUP_ID, "exp-1", "bob",
+                new com.splitwise.dto.ExpenseDtos.RespondToExpenseRequest(dispute, "  ")))
+                .isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> expenseService.respondToExpense(GROUP_ID, "exp-1", "alice",
+                new com.splitwise.dto.ExpenseDtos.RespondToExpenseRequest(dispute, "x")))
+                .isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> expenseService.respondToExpense(GROUP_ID, "exp-1", "mallory",
+                new com.splitwise.dto.ExpenseDtos.RespondToExpenseRequest(dispute, "x")))
+                .isInstanceOf(ForbiddenException.class);
+    }
+
+    @Test
+    void disputedShare_isLeftOutOfBalancesOnBothSides_andReportedSeparately() {
+        dinnerPaidByAlice();
+        expenseService.respondToExpense(GROUP_ID, "exp-1", "bob",
+                new com.splitwise.dto.ExpenseDtos.RespondToExpenseRequest(
+                        com.splitwise.entity.ShareStatus.DISPUTED, "wrong"));
+
+        List<BalanceResponse> balances = expenseService.getGroupBalances(GROUP_ID, "alice");
+        BalanceResponse a = balances.stream().filter(b -> b.userId().equals("alice")).findFirst().orElseThrow();
+        BalanceResponse b = balances.stream().filter(x -> x.userId().equals("bob")).findFirst().orElseThrow();
+        BalanceResponse c = balances.stream().filter(x -> x.userId().equals("carol")).findFirst().orElseThrow();
+
+        // Without the dispute Alice would be +60 and Bob -30. Bob's 30 drops out of both.
+        assertThat(a.netBalance()).isEqualByComparingTo("30.00");
+        assertThat(b.netBalance()).isEqualByComparingTo("0.00");
+        assertThat(c.netBalance()).isEqualByComparingTo("-30.00");
+        assertThat(a.netBalance().add(b.netBalance()).add(c.netBalance())).isEqualByComparingTo("0.00");
+        assertThat(a.disputedAmount()).isEqualByComparingTo("30.00");
+        assertThat(b.disputedAmount()).isEqualByComparingTo("30.00");
+        assertThat(c.disputedAmount()).isEqualByComparingTo("0.00");
+
+        // ...and the settle-up plan only asks Carol to pay.
+        List<SettlementSuggestion> plan = expenseService.suggestSettlements(GROUP_ID, "alice");
+        assertThat(plan).hasSize(1);
+        assertThat(plan.get(0).fromUserId()).isEqualTo("carol");
+    }
+
     // ---- WEIGHTED split ----
 
     private void givenWeights(String aliceWeight, String bobWeight, String carolWeight) {

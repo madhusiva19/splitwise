@@ -44,6 +44,14 @@ public class ExpenseController {
         return ResponseEntity.ok(expenseService.updateExpense(groupId, expenseId, currentUser.getUserId(), request));
     }
 
+    @PutMapping("/expenses/{expenseId}/response")
+    public ResponseEntity<ExpenseResponse> respondToExpense(@AuthenticationPrincipal AppUserDetails currentUser,
+                                                              @PathVariable String groupId,
+                                                              @PathVariable String expenseId,
+                                                              @Valid @RequestBody RespondToExpenseRequest request) {
+        return ResponseEntity.ok(expenseService.respondToExpense(groupId, expenseId, currentUser.getUserId(), request));
+    }
+
     @DeleteMapping("/expenses/{expenseId}")
     public ResponseEntity<Void> deleteExpense(@AuthenticationPrincipal AppUserDetails currentUser,
                                                @PathVariable String groupId,

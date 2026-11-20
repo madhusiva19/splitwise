@@ -1,5 +1,8 @@
 import { apiFetch } from "./api";
 
+// PENDING: not answered yet. A DISPUTED share is left out of balances until the payer fixes the expense.
+export type ShareStatus = "PENDING" | "CONFIRMED" | "DISPUTED";
+
 export type SplitType = "EQUAL" | "EXACT" | "PERCENTAGE" | "WEIGHTED";
 
 export type ExpenseCategory =
@@ -46,7 +49,9 @@ export interface ExpenseShareResponse {
   userId: string;
   userName: string;
   shareAmount: number;
-  settled: boolean;
+  status: ShareStatus;
+  // Only set while status is DISPUTED.
+  disputeReason: string | null;
 }
 
 export interface ExpenseResponse {
@@ -67,6 +72,8 @@ export interface BalanceResponse {
   userId: string;
   userName: string;
   netBalance: number;
+  // Disputed amounts involving this person; not included in netBalance.
+  disputedAmount: number;
 }
 
 export interface SettlementSuggestion {
@@ -139,6 +146,17 @@ export function updateExpense(
   req: UpdateExpenseRequest
 ): Promise<ExpenseResponse> {
   return apiFetch<ExpenseResponse>(`/groups/${groupId}/expenses/${expenseId}`, {
+    method: "PUT",
+    body: JSON.stringify(req),
+  });
+}
+
+export function respondToExpense(
+  groupId: string,
+  expenseId: string,
+  req: { status: "CONFIRMED" | "DISPUTED"; reason?: string }
+): Promise<ExpenseResponse> {
+  return apiFetch<ExpenseResponse>(`/groups/${groupId}/expenses/${expenseId}/response`, {
     method: "PUT",
     body: JSON.stringify(req),
   });

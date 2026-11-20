@@ -10,7 +10,8 @@ export type NotificationType =
   | "MEMBER_LEFT"
   | "PAYMENT_REMINDER"
   | "SETTLE_UP_NUDGE"
-  | "BILL_STARTED";
+  | "BILL_STARTED"
+  | "EXPENSE_DISPUTED";
 
 export interface NotificationResponse {
   id: string;

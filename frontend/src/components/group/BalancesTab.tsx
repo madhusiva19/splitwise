@@ -151,6 +151,11 @@ export default function BalancesTab({
                       <span className="block font-sans text-xs text-ink-muted">
                         {isSettled ? "Settled up" : b.netBalance > 0 ? "Is owed" : "Owes"}
                       </span>
+                      {b.disputedAmount > 0.004 && (
+                        <span className="mt-0.5 block font-sans text-xs text-negative">
+                          {symbol}{b.disputedAmount.toFixed(2)} in dispute, not counted
+                        </span>
+                      )}
                     </div>
                     <Money amount={b.netBalance} showSign />
                   </div>

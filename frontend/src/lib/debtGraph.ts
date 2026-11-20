@@ -26,6 +26,7 @@ export function computePairwiseDebts(expenses: ExpenseResponse[], settlements: S
 
   for (const expense of expenses) {
     for (const share of expense.shares) {
+      if (share.status === "DISPUTED") continue; // not counted until resolved, like the balances
       add(share.userId, expense.paidByUserId, toCents(share.shareAmount));
     }
   }

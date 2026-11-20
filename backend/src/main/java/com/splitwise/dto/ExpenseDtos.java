@@ -1,6 +1,7 @@
 package com.splitwise.dto;
 
 import com.splitwise.entity.ExpenseCategory;
+import com.splitwise.entity.ShareStatus;
 import com.splitwise.entity.SplitType;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -8,6 +9,7 @@ import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
+import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -44,7 +46,20 @@ public class ExpenseDtos {
     public record ExpenseShareResponse(
             String userId,
             String userName,
-            BigDecimal shareAmount
+            BigDecimal shareAmount,
+            ShareStatus status,
+            // Only set while status is DISPUTED.
+            String disputeReason
+    ) {
+        public ExpenseShareResponse(String userId, String userName, BigDecimal shareAmount) {
+            this(userId, userName, shareAmount, ShareStatus.PENDING, null);
+        }
+    }
+
+    public record RespondToExpenseRequest(
+            // CONFIRMED or DISPUTED; PENDING can't be chosen.
+            @NotNull ShareStatus status,
+            @Size(max = 200) String reason
     ) {}
 
     public record ExpenseResponse(
@@ -64,8 +79,15 @@ public class ExpenseDtos {
     public record BalanceResponse(
             String userId,
             String userName,
-            BigDecimal netBalance
-    ) {}
+            BigDecimal netBalance,
+            // Disputed amounts involving this person (as payer or as the one who owes). They are
+            // left out of netBalance and of settle-up suggestions until the dispute is resolved.
+            BigDecimal disputedAmount
+    ) {
+        public BalanceResponse(String userId, String userName, BigDecimal netBalance) {
+            this(userId, userName, netBalance, BigDecimal.ZERO);
+        }
+    }
 
     public record SettlementSuggestion(
             String fromUserId,

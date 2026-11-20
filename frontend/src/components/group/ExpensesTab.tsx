@@ -67,6 +67,12 @@ export default function ExpensesTab({
     onExpensesChanged(exists ? expenses.map((e) => (e.id === expense.id ? expense : e)) : [expense, ...expenses]);
   }
 
+  // A confirmation or dispute changes the balances, so refresh those along with the expense.
+  async function handleExpenseResponded(updated: ExpenseResponse) {
+    await onDerivedDataChanged();
+    if (expenses) onExpensesChanged(expenses.map((e) => (e.id === updated.id ? updated : e)));
+  }
+
   async function handleDeleteExpense(expense: ExpenseResponse) {
     if (!window.confirm(`Delete "${expense.description}"?`)) return;
     setExpenseActionError(null);
@@ -206,6 +212,8 @@ export default function ExpensesTab({
                 <ExpenseItem
                   groupId={groupId}
                   expense={expense}
+                  currentUserId={currentUserId}
+                  onResponded={handleExpenseResponded}
                   canManage={expense.paidByUserId === currentUserId}
                   onEdit={() => {
                     setShowExpenseForm(false);

@@ -19,7 +19,8 @@ function expense(paidBy: string, shares: Record<string, number>): ExpenseRespons
       userId,
       userName: userId,
       shareAmount,
-      settled: false,
+      status: "CONFIRMED" as const,
+      disputeReason: null,
     })),
   };
 }
@@ -57,5 +58,11 @@ describe("computePairwiseDebts", () => {
 
   it("returns nothing when there are no debts", () => {
     expect(computePairwiseDebts([], [])).toEqual([]);
+  });
+
+  it("leaves out disputed shares, like the balances do", () => {
+    const e = expense("a", { a: 0, b: 10, c: 10 });
+    e.shares[1].status = "DISPUTED";
+    expect(computePairwiseDebts([e], [])).toEqual([{ fromUserId: "c", toUserId: "a", amount: 10 }]);
   });
 });
