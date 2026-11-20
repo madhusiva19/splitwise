@@ -4,6 +4,8 @@ export interface GroupMember {
   userId: string;
   name: string;
   email: string;
+  // Relative share for "By weight" (income-fair) splits. 1 for everyone until the creator sets it.
+  weight: number;
 }
 
 export interface GroupResponse {
@@ -45,6 +47,16 @@ export function addMember(groupId: string, email: string): Promise<GroupResponse
   return apiFetch<GroupResponse>(`/groups/${groupId}/members`, {
     method: "POST",
     body: JSON.stringify({ email }),
+  });
+}
+
+export function updateWeights(
+  groupId: string,
+  weights: { userId: string; weight: number }[]
+): Promise<GroupResponse> {
+  return apiFetch<GroupResponse>(`/groups/${groupId}/weights`, {
+    method: "PUT",
+    body: JSON.stringify({ weights }),
   });
 }
 

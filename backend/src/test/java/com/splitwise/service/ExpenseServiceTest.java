@@ -128,6 +128,57 @@ class ExpenseServiceTest {
         assertThat(total).isEqualByComparingTo(req.amount());
     }
 
+    // ---- WEIGHTED split ----
+
+    private void givenWeights(String aliceWeight, String bobWeight, String carolWeight) {
+        when(groupMemberRepository.findByGroupId(GROUP_ID)).thenReturn(List.of(
+                GroupMember.builder().group(group).user(alice).weight(new BigDecimal(aliceWeight)).build(),
+                GroupMember.builder().group(group).user(bob).weight(new BigDecimal(bobWeight)).build(),
+                GroupMember.builder().group(group).user(carol).weight(new BigDecimal(carolWeight)).build()));
+    }
+
+    @Test
+    void weightedSplit_dividesInProportionToWeights() {
+        givenWeights("60", "40", "1");
+        CreateExpenseRequest req = new CreateExpenseRequest(
+                "Rent", new BigDecimal("1000.00"), SplitType.WEIGHTED, null,
+                List.of("alice", "bob"), null);
+
+        ExpenseResponse resp = expenseService.createExpense(GROUP_ID, "alice", req);
+
+        assertThat(resp.shares()).hasSize(2);
+        assertThat(resp.shares().get(0).shareAmount()).isEqualByComparingTo("600.00");
+        assertThat(resp.shares().get(1).shareAmount()).isEqualByComparingTo("400.00");
+    }
+
+    @Test
+    void weightedSplit_onlyCountsParticipantsWeights() {
+        // Carol's weight must not dilute the shares when she isn't part of the expense.
+        givenWeights("3", "1", "100");
+        CreateExpenseRequest req = new CreateExpenseRequest(
+                "Taxi", new BigDecimal("40.00"), SplitType.WEIGHTED, null,
+                List.of("alice", "bob"), null);
+
+        ExpenseResponse resp = expenseService.createExpense(GROUP_ID, "alice", req);
+
+        assertThat(resp.shares().get(0).shareAmount()).isEqualByComparingTo("30.00");
+        assertThat(resp.shares().get(1).shareAmount()).isEqualByComparingTo("10.00");
+    }
+
+    @Test
+    void weightedSplit_alwaysSumsExactlyToTheTotal() {
+        givenWeights("1", "1", "1");
+        CreateExpenseRequest req = new CreateExpenseRequest(
+                "Snacks", new BigDecimal("100.00"), SplitType.WEIGHTED, null,
+                List.of("alice", "bob", "carol"), null);
+
+        ExpenseResponse resp = expenseService.createExpense(GROUP_ID, "alice", req);
+
+        BigDecimal total = resp.shares().stream().map(s -> s.shareAmount()).reduce(BigDecimal.ZERO, BigDecimal::add);
+        assertThat(total).isEqualByComparingTo("100.00");
+        assertThat(resp.shares().get(0).shareAmount()).isEqualByComparingTo("33.34");
+    }
+
     // ---- EXACT split ----
 
     @Test

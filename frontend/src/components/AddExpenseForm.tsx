@@ -8,6 +8,7 @@ import SegmentedControl from "@/components/SegmentedControl";
 import ItemizedExpenseEntry from "@/components/ItemizedExpenseEntry";
 import { useCurrency } from "@/lib/currency";
 import { ItemizedResult } from "@/lib/itemizedSplit";
+import { computeWeightedShares } from "@/lib/weightedSplit";
 import {
   createExpense,
   updateExpense,
@@ -28,6 +29,7 @@ const ENTRY_MODE_OPTIONS: { value: EntryMode; label: string }[] = [
   { value: "EQUAL", label: "Equal" },
   { value: "EXACT", label: "Exact" },
   { value: "PERCENTAGE", label: "Percent" },
+  { value: "WEIGHTED", label: "By weight" },
   { value: "ITEMIZED", label: "Itemized" },
 ];
 
@@ -84,6 +86,19 @@ export default function AddExpenseForm({ groupId, members, expense, onSaved, onC
       prev.includes(userId) ? prev.filter((id) => id !== userId) : [...prev, userId]
     );
   }
+
+  // Live preview of a "By weight" split, using the same rounding as the server.
+  const weightedPreview = useMemo(
+    () =>
+      mode === "WEIGHTED" && Number.isFinite(parsedAmount) && parsedAmount > 0
+        ? computeWeightedShares(
+            parsedAmount,
+            participantIds.map((id) => ({ userId: id, weight: members.find((m) => m.userId === id)?.weight ?? 1 }))
+          )
+        : null,
+    [mode, parsedAmount, participantIds, members]
+  );
+  const weightsAllEqual = members.every((m) => m.weight === members[0]?.weight);
 
   const shareSum = useMemo(
     () => participantIds.reduce((sum, id) => sum + (parseFloat(shareInputs[id]) || 0), 0),
@@ -263,7 +278,13 @@ export default function AddExpenseForm({ groupId, members, expense, onSaved, onC
                     className="w-24 rounded-lg border border-transparent bg-surface-muted px-2 py-1 text-right font-sans text-sm text-ink outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
                   />
                 )}
-                {!needsShares && checked && Number.isFinite(parsedAmount) && parsedAmount > 0 && participantIds.length > 0 && (
+                {mode === "WEIGHTED" && checked && (
+                  <span className="font-sans text-xs tabular-nums text-ink-muted">
+                    {weightedPreview ? `${symbol}${(weightedPreview.get(member.userId) ?? 0).toFixed(2)} · ` : ""}
+                    weight {member.weight}
+                  </span>
+                )}
+                {mode === "EQUAL" && checked && Number.isFinite(parsedAmount) && parsedAmount > 0 && participantIds.length > 0 && (
                   <span className="font-sans text-xs tabular-nums text-ink-muted">
                     {symbol}{(parsedAmount / participantIds.length).toFixed(2)}
                   </span>
@@ -272,6 +293,12 @@ export default function AddExpenseForm({ groupId, members, expense, onSaved, onC
             );
           })}
         </div>
+        {mode === "WEIGHTED" && weightsAllEqual && (
+          <p className="mt-3 border-t border-border pt-2 font-sans text-xs text-ink-muted">
+            Everyone’s weight is the same, so this splits equally. The group creator can set weights
+            (like 60 and 40) from the group page.
+          </p>
+        )}
         {needsShares && (
           <p className={`mt-3 border-t border-border pt-2 font-sans text-xs ${sharesValid ? "text-ink-muted" : "text-negative"}`}>
             {splitType === "PERCENTAGE"

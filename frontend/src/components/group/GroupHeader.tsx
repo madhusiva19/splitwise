@@ -7,6 +7,7 @@ import ErrorBanner from "@/components/ErrorBanner";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import AddMemberForm from "@/components/AddMemberForm";
 import Avatar from "@/components/Avatar";
+import SplitWeightsEditor from "@/components/group/SplitWeightsEditor";
 import { GroupResponse, deleteGroup, leaveGroup } from "@/lib/groups";
 
 interface GroupHeaderProps {
@@ -21,6 +22,7 @@ export default function GroupHeader({ groupId, group, currentUserId, onGroupUpda
   const router = useRouter();
 
   const [showMemberForm, setShowMemberForm] = useState(false);
+  const [showWeights, setShowWeights] = useState(false);
   const [deletingGroup, setDeletingGroup] = useState(false);
   const [deleteGroupError, setDeleteGroupError] = useState<string | null>(null);
   const [showDeleteGroupDialog, setShowDeleteGroupDialog] = useState(false);
@@ -100,6 +102,15 @@ export default function GroupHeader({ groupId, group, currentUserId, onGroupUpda
           >
             {showMemberForm ? "Cancel" : "+ Add member"}
           </button>
+          {group.createdByUserId === currentUserId && group.members.length > 1 && (
+            <button
+              type="button"
+              onClick={() => setShowWeights((s) => !s)}
+              className="rounded-full font-sans text-sm font-semibold text-primary transition-colors hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            >
+              {showWeights ? "Close weights" : "Split weights"}
+            </button>
+          )}
         </div>
       </header>
 
@@ -114,6 +125,20 @@ export default function GroupHeader({ groupId, group, currentUserId, onGroupUpda
               onMemberAdded();
             }}
             onCancel={() => setShowMemberForm(false)}
+          />
+        </Card>
+      )}
+
+      {showWeights && (
+        <Card className="mb-6">
+          <SplitWeightsEditor
+            groupId={groupId}
+            members={group.members}
+            onSaved={(updated) => {
+              onGroupUpdated(updated);
+              setShowWeights(false);
+            }}
+            onCancel={() => setShowWeights(false)}
           />
         </Card>
       )}

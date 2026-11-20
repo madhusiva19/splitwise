@@ -64,6 +64,8 @@ public class ExpenseService {
 
         Map<String, User> memberUsersById = members.stream()
                 .collect(Collectors.toMap(m -> m.getUser().getId(), GroupMember::getUser));
+        Map<String, BigDecimal> weightsById = members.stream()
+                .collect(Collectors.toMap(m -> m.getUser().getId(), GroupMember::getWeight));
 
         for (String participantId : req.participantUserIds()) {
             if (!memberUsersById.containsKey(participantId)) {
@@ -91,6 +93,7 @@ public class ExpenseService {
             case EQUAL -> buildEqualShares(expense, req.amount(), req.participantUserIds(), memberUsersById);
             case EXACT -> buildExactShares(expense, req.amount(), req.shares(), memberUsersById);
             case PERCENTAGE -> buildPercentageShares(expense, req.amount(), req.shares(), memberUsersById);
+            case WEIGHTED -> buildWeightedShares(expense, req.amount(), req.participantUserIds(), memberUsersById, weightsById);
         };
         expense.setShares(shares);
 
@@ -131,6 +134,8 @@ public class ExpenseService {
 
         Map<String, User> memberUsersById = members.stream()
                 .collect(Collectors.toMap(m -> m.getUser().getId(), GroupMember::getUser));
+        Map<String, BigDecimal> weightsById = members.stream()
+                .collect(Collectors.toMap(m -> m.getUser().getId(), GroupMember::getWeight));
 
         for (String participantId : req.participantUserIds()) {
             if (!memberUsersById.containsKey(participantId)) {
@@ -162,6 +167,7 @@ public class ExpenseService {
             case EQUAL -> buildEqualShares(expense, req.amount(), req.participantUserIds(), memberUsersById);
             case EXACT -> buildExactShares(expense, req.amount(), req.shares(), memberUsersById);
             case PERCENTAGE -> buildPercentageShares(expense, req.amount(), req.shares(), memberUsersById);
+            case WEIGHTED -> buildWeightedShares(expense, req.amount(), req.participantUserIds(), memberUsersById, weightsById);
         };
         // Mutate the managed collection in place rather than reassigning it, so Hibernate's
         // orphanRemoval actually deletes the shares that are no longer present.
@@ -478,6 +484,41 @@ public class ExpenseService {
                     .expense(expense)
                     .user(memberUsersById.get(participantUserIds.get(i)))
                     .shareAmount(shareAmount)
+                    .build());
+        }
+        return shares;
+    }
+
+    // Splits in proportion to each participant's group weight. Rounds every share down to the
+    // cent and hands the leftover cents out one at a time in participant order, so the shares
+    // always add up to the total exactly (balances rely on an exact total).
+    private List<ExpenseShare> buildWeightedShares(Expense expense, BigDecimal amount, List<String> participantUserIds,
+                                                    Map<String, User> memberUsersById, Map<String, BigDecimal> weightsById) {
+        BigDecimal totalWeight = participantUserIds.stream()
+                .map(weightsById::get)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (totalWeight.signum() <= 0) {
+            throw new BadRequestException("Participants' weights must add up to more than zero");
+        }
+
+        BigDecimal[] amounts = new BigDecimal[participantUserIds.size()];
+        BigDecimal allocated = BigDecimal.ZERO;
+        for (int i = 0; i < amounts.length; i++) {
+            amounts[i] = amount.multiply(weightsById.get(participantUserIds.get(i)))
+                    .divide(totalWeight, 2, RoundingMode.DOWN);
+            allocated = allocated.add(amounts[i]);
+        }
+        long leftoverCents = amount.subtract(allocated).movePointRight(2).longValueExact();
+        for (int i = 0; leftoverCents > 0; i = (i + 1) % amounts.length, leftoverCents--) {
+            amounts[i] = amounts[i].add(EPSILON);
+        }
+
+        List<ExpenseShare> shares = new ArrayList<>();
+        for (int i = 0; i < amounts.length; i++) {
+            shares.add(ExpenseShare.builder()
+                    .expense(expense)
+                    .user(memberUsersById.get(participantUserIds.get(i)))
+                    .shareAmount(amounts[i])
                     .build());
         }
         return shares;

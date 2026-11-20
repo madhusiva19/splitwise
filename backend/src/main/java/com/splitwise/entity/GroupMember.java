@@ -28,6 +28,11 @@ public class GroupMember {
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
+    // Relative share used by WEIGHTED splits. Only the ratios matter (60/40 is the same as 3/2).
+    @Builder.Default
+    @Column(nullable = false, precision = 8, scale = 2)
+    private java.math.BigDecimal weight = java.math.BigDecimal.ONE;
+
     @Column(name = "joined_at", nullable = false, updatable = false)
     private Instant joinedAt;
 

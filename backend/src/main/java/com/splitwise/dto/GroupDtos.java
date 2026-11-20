@@ -1,9 +1,15 @@
 package com.splitwise.dto;
 
 import com.splitwise.entity.Currency;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 
@@ -23,7 +29,18 @@ public class GroupDtos {
     public record MemberResponse(
             String userId,
             String name,
-            String email
+            String email,
+            // Relative share for WEIGHTED (income-fair) splits; 1 for everyone by default.
+            BigDecimal weight
+    ) {}
+
+    public record MemberWeightInput(
+            @NotBlank String userId,
+            @NotNull @DecimalMin("0.01") @DecimalMax("999999.99") BigDecimal weight
+    ) {}
+
+    public record UpdateWeightsRequest(
+            @NotEmpty @Valid List<MemberWeightInput> weights
     ) {}
 
     public record GroupResponse(

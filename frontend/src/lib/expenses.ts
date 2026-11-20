@@ -1,6 +1,6 @@
 import { apiFetch } from "./api";
 
-export type SplitType = "EQUAL" | "EXACT" | "PERCENTAGE";
+export type SplitType = "EQUAL" | "EXACT" | "PERCENTAGE" | "WEIGHTED";
 
 export type ExpenseCategory =
   | "FOOD"

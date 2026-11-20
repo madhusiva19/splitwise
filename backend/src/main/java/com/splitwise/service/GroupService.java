@@ -29,6 +29,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -136,6 +138,31 @@ public class GroupService {
         return toGroupResponse(group, updatedMembers);
     }
 
+    // Weights drive WEIGHTED splits. Only the creator sets them, so one member can't quietly
+    // skew everyone's future shares. Existing expenses keep the shares they were saved with.
+    @Transactional
+    public GroupResponse updateWeights(String groupId, String requesterUserId, UpdateWeightsRequest req) {
+        Group group = groupRepository.findById(groupId)
+                .orElseThrow(() -> new ResourceNotFoundException("Group not found"));
+        List<GroupMember> members = groupMemberRepository.findByGroupId(groupId);
+        ValidationUtil.requireMembership(members, requesterUserId);
+        if (!group.getCreatedBy().getId().equals(requesterUserId)) {
+            throw new ForbiddenException("Only the group creator can change split weights");
+        }
+
+        Map<String, GroupMember> byUserId = members.stream()
+                .collect(Collectors.toMap(m -> m.getUser().getId(), m -> m));
+        for (MemberWeightInput input : req.weights()) {
+            GroupMember member = byUserId.get(input.userId());
+            if (member == null) {
+                throw new BadRequestException("User " + input.userId() + " is not a member of this group");
+            }
+            member.setWeight(input.weight());
+        }
+        groupMemberRepository.saveAll(members);
+        return toGroupResponse(group, members);
+    }
+
     // No cascade is declared at the DB/entity level, so dependent rows are deleted explicitly,
     // children before parents, to avoid FK violations. Using repository.deleteAll(list) (not a
     // bulk delete-by-id query) so JPA still cascades expense shares and recurring-expense
@@ -207,7 +234,7 @@ public class GroupService {
 
     private GroupResponse toGroupResponse(Group group, List<GroupMember> members) {
         List<MemberResponse> memberResponses = members.stream()
-                .map(m -> new MemberResponse(m.getUser().getId(), m.getUser().getName(), m.getUser().getEmail()))
+                .map(m -> new MemberResponse(m.getUser().getId(), m.getUser().getName(), m.getUser().getEmail(), m.getWeight()))
                 .toList();
 
         return new GroupResponse(

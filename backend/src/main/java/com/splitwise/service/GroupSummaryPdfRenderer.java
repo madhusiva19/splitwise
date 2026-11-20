@@ -344,6 +344,7 @@ public final class GroupSummaryPdfRenderer {
             case EQUAL -> "Split equally between " + people;
             case EXACT -> "Exact amounts, " + people;
             case PERCENTAGE -> "Split by percentage, " + people;
+            case WEIGHTED -> "Split by weight, " + people;
         };
     }
 

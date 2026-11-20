@@ -55,6 +55,13 @@ public class GroupController {
         return ResponseEntity.ok(groupService.addMember(groupId, currentUser.getUserId(), request));
     }
 
+    @PutMapping("/{groupId}/weights")
+    public ResponseEntity<GroupResponse> updateWeights(@AuthenticationPrincipal AppUserDetails currentUser,
+                                                       @PathVariable String groupId,
+                                                       @Valid @RequestBody UpdateWeightsRequest request) {
+        return ResponseEntity.ok(groupService.updateWeights(groupId, currentUser.getUserId(), request));
+    }
+
     @DeleteMapping("/{groupId}")
     public ResponseEntity<Void> deleteGroup(@AuthenticationPrincipal AppUserDetails currentUser,
                                              @PathVariable String groupId) {
