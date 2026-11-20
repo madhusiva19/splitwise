@@ -198,4 +198,63 @@ class RateLimitFilterTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("proxy.example.com");
     }
+
+    // ---- client IP vouched for by our own Next.js proxy (shared secret) ----
+
+    private static final String SECRET = "0123456789abcdef-proxy";
+
+    private static org.springframework.mock.web.MockHttpServletRequest proxied(String secret, String clientIp) {
+        var req = new org.springframework.mock.web.MockHttpServletRequest("POST", "/api/auth/login");
+        req.setRemoteAddr("10.10.10.10"); // the Next server, same for every visitor
+        if (secret != null) req.addHeader(RateLimitFilter.PROXY_SECRET_HEADER, secret);
+        if (clientIp != null) req.addHeader(RateLimitFilter.CLIENT_IP_HEADER, clientIp);
+        return req;
+    }
+
+    private int passedThrough(String secret, String... clientIps) throws Exception {
+        int passed = 0;
+        for (String ip : clientIps) {
+            var res = new org.springframework.mock.web.MockHttpServletResponse();
+            var chain = new org.springframework.mock.web.MockFilterChain();
+            filter.doFilterInternal(proxied(secret, ip), res, chain);
+            if (chain.getRequest() != null) passed++;
+        }
+        return passed;
+    }
+
+    @Test
+    void withProxySecret_eachVisitorGetsTheirOwnBucket() throws Exception {
+        filter.setProxySecret(SECRET);
+        // maxRequests = 2 per client: three visitors x two requests all pass.
+        assertThat(passedThrough(SECRET, "1.1.1.1", "1.1.1.1", "2.2.2.2", "2.2.2.2", "3.3.3.3", "3.3.3.3")).isEqualTo(6);
+        // ...and a third request from one of them is blocked.
+        assertThat(passedThrough(SECRET, "1.1.1.1")).isZero();
+    }
+
+    @Test
+    void wrongOrMissingSecret_ignoresTheClientIpHeader() throws Exception {
+        filter.setProxySecret(SECRET);
+        // Spoofed X-Client-IP values without the right secret all share the connection's bucket.
+        assertThat(passedThrough("wrong-secret-value-123", "1.1.1.1", "2.2.2.2", "3.3.3.3")).isEqualTo(2);
+        assertThat(passedThrough(null, "4.4.4.4")).isZero();
+    }
+
+    @Test
+    void noSecretConfigured_ignoresTheHeadersEntirely() throws Exception {
+        filter.setProxySecret("");
+        assertThat(passedThrough(SECRET, "1.1.1.1", "2.2.2.2", "3.3.3.3")).isEqualTo(2);
+    }
+
+    @Test
+    void nonIpClientHeaderIsIgnored() throws Exception {
+        filter.setProxySecret(SECRET);
+        assertThat(passedThrough(SECRET, "not-an-ip", "also-not", "nope")).isEqualTo(2);
+    }
+
+    @Test
+    void shortProxySecretIsRejectedAtStartup() {
+        assertThatThrownBy(() -> filter.setProxySecret("short"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("PROXY_SHARED_SECRET");
+    }
 }

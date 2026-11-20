@@ -11,6 +11,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -111,7 +113,13 @@ public class RateLimitFilter extends OncePerRequestFilter {
     // left: each hop is appended by the proxy in front of it, so the first entry that isn't one
     // of our own proxies is the real client. Anything further left was supplied by that client
     // and is ignored — taking the leftmost entry would let them spoof it.
+    //
+    // Before that: our own Next.js /api proxy can vouch for the client with a shared secret.
+    // Its IP isn't stable on hosted platforms, so a secret works where an IP allow-list can't.
     private String clientKey(HttpServletRequest request) {
+        String vouched = clientIpFromOwnProxy(request);
+        if (vouched != null) return vouched;
+
         String remoteAddr = request.getRemoteAddr();
         if (trustedProxies.isEmpty() || !isTrustedProxy(remoteAddr)) {
             return remoteAddr;
@@ -131,6 +139,30 @@ public class RateLimitFilter extends OncePerRequestFilter {
             if (!isTrustedProxy(hop)) break;
         }
         return client;
+    }
+
+    static final String PROXY_SECRET_HEADER = "X-Proxy-Secret";
+    static final String CLIENT_IP_HEADER = "X-Client-IP";
+
+    private byte[] proxySecret = new byte[0];
+
+    @Value("${app.rate-limit.auth.proxy-secret:}")
+    void setProxySecret(String secret) {
+        String trimmed = secret == null ? "" : secret.trim();
+        if (!trimmed.isEmpty() && trimmed.length() < 16) {
+            throw new IllegalArgumentException("PROXY_SHARED_SECRET must be at least 16 characters");
+        }
+        this.proxySecret = trimmed.getBytes(StandardCharsets.UTF_8);
+    }
+
+    private String clientIpFromOwnProxy(HttpServletRequest request) {
+        if (proxySecret.length == 0) return null;
+        String presented = request.getHeader(PROXY_SECRET_HEADER);
+        if (presented == null) return null;
+        // Constant-time compare, so the secret can't be guessed byte by byte from timing.
+        if (!MessageDigest.isEqual(proxySecret, presented.getBytes(StandardCharsets.UTF_8))) return null;
+        String clientIp = request.getHeader(CLIENT_IP_HEADER);
+        return clientIp != null && isIpLiteral(clientIp.trim()) ? clientIp.trim() : null;
     }
 
     private boolean isTrustedProxy(String address) {

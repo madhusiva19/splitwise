@@ -23,6 +23,15 @@ public class JwtUtil {
     @Value("${jwt.refresh-token-expiration-ms}")
     private long refreshTokenExpirationMs;
 
+    // Fail at startup, not on the first login, if the secret is missing or too short for HS256.
+    @jakarta.annotation.PostConstruct
+    void validateSecret() {
+        if (secret == null || secret.getBytes(StandardCharsets.UTF_8).length < 32) {
+            throw new IllegalStateException(
+                    "JWT_SECRET must be at least 32 bytes. Generate one with: openssl rand -base64 48");
+        }
+    }
+
     private SecretKey signingKey() {
         // NOTE: secret must be long enough for HS256 (>= 256 bits). Use a real random
         // base64 string in application.yml / env var before deploying anywhere real.
@@ -50,6 +59,9 @@ public class JwtUtil {
         Date expiry = new Date(now.getTime() + expirationMs);
 
         return Jwts.builder()
+                // Unique id: JWT timestamps have one-second precision, so without it a login and
+                // a refresh in the same second produce identical tokens (and the same stored hash).
+                .id(java.util.UUID.randomUUID().toString())
                 .subject(userId)
                 .claim("email", email)
                 .claim("type", tokenType)
@@ -57,6 +69,11 @@ public class JwtUtil {
                 .expiration(expiry)
                 .signWith(signingKey())
                 .compact();
+    }
+
+    public java.time.Instant extractIssuedAt(String token) {
+        Date issued = extractClaim(token, Claims::getIssuedAt);
+        return issued == null ? null : issued.toInstant();
     }
 
     public String extractUserId(String token) {

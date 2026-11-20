@@ -14,6 +14,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 
 @Component
 @RequiredArgsConstructor
@@ -51,7 +54,20 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                 // We look up by id here via a lightweight approach: userDetailsService
                 // is keyed by email in this scaffold, so in AuthController/service layer
                 // consider adding a loadUserById variant if you index lookups by id often.
-                UserDetails userDetails = userDetailsService.loadUserById(userId);
+                UserDetails userDetails;
+                try {
+                    userDetails = userDetailsService.loadUserById(userId);
+                } catch (UsernameNotFoundException e) {
+                    // Token for an account that no longer exists: treat as not logged in.
+                    filterChain.doFilter(request, response);
+                    return;
+                }
+
+                if (issuedBeforeSessionsRevoked(token, userDetails)) {
+                    // "Log out of all devices" happened after this token was issued.
+                    filterChain.doFilter(request, response);
+                    return;
+                }
 
                 UsernamePasswordAuthenticationToken authToken =
                         new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
@@ -62,5 +78,16 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    // JWT issue times have whole-second precision, so the revocation time is truncated the
+    // same way: a token from the same second as the revocation still counts as "after" (that
+    // is the fresh login right after it), anything earlier is refused.
+    private boolean issuedBeforeSessionsRevoked(String token, UserDetails userDetails) {
+        if (!(userDetails instanceof AppUserDetails app)) return false;
+        Instant revokedAt = app.getUser().getSessionsRevokedAt();
+        if (revokedAt == null) return false;
+        Instant issuedAt = jwtUtil.extractIssuedAt(token);
+        return issuedAt == null || issuedAt.isBefore(revokedAt.truncatedTo(ChronoUnit.SECONDS));
     }
 }
