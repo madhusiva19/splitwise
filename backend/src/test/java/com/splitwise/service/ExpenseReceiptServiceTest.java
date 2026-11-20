@@ -104,7 +104,7 @@ class ExpenseReceiptServiceTest {
     @Test
     void uploadReceipt_createsNewReceiptWhenNoneExists() {
         when(expenseReceiptRepository.findByExpenseId(EXPENSE_ID)).thenReturn(Optional.empty());
-        byte[] data = {1, 2, 3, 4};
+        byte[] data = png(4);
         MockMultipartFile file = new MockMultipartFile("file", "receipt.png", "image/png", data);
 
         service.uploadReceipt(GROUP_ID, EXPENSE_ID, "alice", file);
@@ -122,7 +122,7 @@ class ExpenseReceiptServiceTest {
                 .id("receipt-1").expense(expense).contentType("image/jpeg").fileName("old.jpg")
                 .data(new byte[]{9}).build();
         when(expenseReceiptRepository.findByExpenseId(EXPENSE_ID)).thenReturn(Optional.of(existing));
-        byte[] newData = {5, 6, 7};
+        byte[] newData = png(3);
         MockMultipartFile file = new MockMultipartFile("file", "new.png", "image/png", newData);
 
         service.uploadReceipt(GROUP_ID, EXPENSE_ID, "alice", file);
@@ -132,6 +132,61 @@ class ExpenseReceiptServiceTest {
         assertThat(captor.getValue().getId()).isEqualTo("receipt-1"); // same row, not a new one
         assertThat(captor.getValue().getContentType()).isEqualTo("image/png");
         assertThat(captor.getValue().getData()).isEqualTo(newData);
+    }
+
+    // ---- the file's real type, not the label it was uploaded with ----
+
+    private static final byte[] PNG_SIGNATURE = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A};
+
+    private static byte[] png(int extraBytes) {
+        byte[] d = new byte[PNG_SIGNATURE.length + extraBytes];
+        System.arraycopy(PNG_SIGNATURE, 0, d, 0, PNG_SIGNATURE.length);
+        return d;
+    }
+
+    @Test
+    void uploadReceipt_rejectsHtmlDisguisedAsPng() {
+        when(expenseReceiptRepository.findByExpenseId(EXPENSE_ID)).thenReturn(Optional.empty());
+        byte[] html = "<html><script>alert(1)</script></html>".getBytes();
+        MockMultipartFile file = new MockMultipartFile("file", "cute.png", "image/png", html);
+
+        assertThatThrownBy(() -> service.uploadReceipt(GROUP_ID, EXPENSE_ID, "alice", file))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("isn't a JPEG, PNG, WEBP, or GIF");
+        org.mockito.Mockito.verify(expenseReceiptRepository, org.mockito.Mockito.never()).save(any());
+    }
+
+    @Test
+    void uploadReceipt_storesTheDetectedTypeNotTheClaimedOne() {
+        when(expenseReceiptRepository.findByExpenseId(EXPENSE_ID)).thenReturn(Optional.empty());
+        byte[] jpeg = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 0, 0x10};
+        MockMultipartFile file = new MockMultipartFile("file", "photo.png", "image/png", jpeg);
+
+        service.uploadReceipt(GROUP_ID, EXPENSE_ID, "alice", file);
+
+        ArgumentCaptor<ExpenseReceipt> captor = ArgumentCaptor.forClass(ExpenseReceipt.class);
+        verify(expenseReceiptRepository).save(captor.capture());
+        assertThat(captor.getValue().getContentType()).isEqualTo("image/jpeg");
+        assertThat(captor.getValue().getFileName()).isEqualTo("photo.jpg");
+    }
+
+    @Test
+    void detectImageType_recognisesEachAllowedFormat() {
+        assertThat(ExpenseReceiptService.detectImageType(png(0))).isEqualTo("image/png");
+        assertThat(ExpenseReceiptService.detectImageType(new byte[]{(byte) 0xFF, (byte) 0xD8, (byte) 0xFF})).isEqualTo("image/jpeg");
+        assertThat(ExpenseReceiptService.detectImageType("GIF89a....".getBytes())).isEqualTo("image/gif");
+        assertThat(ExpenseReceiptService.detectImageType("RIFF\0\0\0\0WEBPVP8 ".getBytes())).isEqualTo("image/webp");
+        assertThat(ExpenseReceiptService.detectImageType("<svg xmlns=".getBytes())).isNull();
+        assertThat(ExpenseReceiptService.detectImageType(new byte[]{(byte) 0x89, 'P'})).isNull();
+    }
+
+    @Test
+    void safeFileName_stripsPathsAndOddCharacters() {
+        assertThat(ExpenseReceiptService.safeFileName("..\\..\\windows\\evil\".png", "image/png")).isEqualTo("evil.png");
+        assertThat(ExpenseReceiptService.safeFileName("/tmp/a<b>c.jpeg", "image/jpeg")).isEqualTo("abc.jpg");
+        assertThat(ExpenseReceiptService.safeFileName(null, "image/gif")).isEqualTo("receipt.gif");
+        assertThat(ExpenseReceiptService.safeFileName("x".repeat(300) + ".png", "image/png")).hasSize(94);
+        assertThat(ExpenseReceiptService.safeFileName("බිල්පත.png", "image/png")).isEqualTo("බිල්පත.png");
     }
 
     @Test

@@ -45,8 +45,8 @@ public class ExpenseReceiptService {
         if (file.getSize() > MAX_SIZE_BYTES) {
             throw new BadRequestException("Receipt image must be 5MB or smaller");
         }
-        String contentType = file.getContentType();
-        if (contentType == null || !ALLOWED_CONTENT_TYPES.contains(contentType)) {
+        String claimedType = file.getContentType();
+        if (claimedType == null || !ALLOWED_CONTENT_TYPES.contains(claimedType)) {
             throw new BadRequestException("Receipt must be a JPEG, PNG, WEBP, or GIF image");
         }
 
@@ -57,12 +57,20 @@ public class ExpenseReceiptService {
             throw new BadRequestException("Failed to read uploaded file");
         }
 
+        // The browser's Content-Type is just a label the uploader chose. Check the file's own
+        // signature bytes, and store the type they show, so a non-image (HTML, SVG, a script)
+        // can never be saved and later served back as an "image".
+        String actualType = detectImageType(data);
+        if (actualType == null) {
+            throw new BadRequestException("That file isn't a JPEG, PNG, WEBP, or GIF image");
+        }
+
         // Replace any existing receipt (the unique constraint on expense_id means an insert
         // would fail otherwise) — "upload" doubles as "replace" from the caller's perspective.
         ExpenseReceipt receipt = expenseReceiptRepository.findByExpenseId(expenseId)
                 .orElseGet(() -> ExpenseReceipt.builder().expense(expense).build());
-        receipt.setContentType(contentType);
-        receipt.setFileName(file.getOriginalFilename() != null ? file.getOriginalFilename() : "receipt");
+        receipt.setContentType(actualType);
+        receipt.setFileName(safeFileName(file.getOriginalFilename(), actualType));
         receipt.setData(data);
         expenseReceiptRepository.save(receipt);
     }
@@ -82,6 +90,46 @@ public class ExpenseReceiptService {
 
         expenseReceiptRepository.findByExpenseId(expenseId)
                 .ifPresent(expenseReceiptRepository::delete);
+    }
+
+    /** The image type shown by the file's first bytes, or null if it isn't one we accept. */
+    static String detectImageType(byte[] d) {
+        if (d == null) return null;
+        if (startsWith(d, 0, 0xFF, 0xD8, 0xFF)) return "image/jpeg";
+        if (startsWith(d, 0, 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A)) return "image/png";
+        if (startsWith(d, 0, 'G', 'I', 'F', '8', '7', 'a') || startsWith(d, 0, 'G', 'I', 'F', '8', '9', 'a')) return "image/gif";
+        if (startsWith(d, 0, 'R', 'I', 'F', 'F') && startsWith(d, 8, 'W', 'E', 'B', 'P')) return "image/webp";
+        return null;
+    }
+
+    private static boolean startsWith(byte[] data, int offset, int... expected) {
+        if (data.length < offset + expected.length) return false;
+        for (int i = 0; i < expected.length; i++) {
+            if ((data[offset + i] & 0xFF) != expected[i]) return false;
+        }
+        return true;
+    }
+
+    /**
+     * The uploader's file name, reduced to a plain name: no folders, no control or quote
+     * characters, at most 100 characters, and an extension that matches the real type.
+     */
+    static String safeFileName(String original, String contentType) {
+        String ext = switch (contentType) {
+            case "image/jpeg" -> ".jpg";
+            case "image/png" -> ".png";
+            case "image/gif" -> ".gif";
+            default -> ".webp";
+        };
+        String name = original == null ? "" : original;
+        name = name.substring(Math.max(name.lastIndexOf('/'), name.lastIndexOf('\\')) + 1);
+        int dot = name.lastIndexOf('.');
+        if (dot > 0) name = name.substring(0, dot);
+        // Letters, digits and combining marks (Sinhala and Tamil vowel signs are marks) survive.
+        name = name.replaceAll("[^\\p{L}\\p{M}\\p{N} ._-]", "").trim();
+        if (name.isEmpty()) name = "receipt";
+        if (name.length() > 90) name = name.substring(0, 90);
+        return name + ext;
     }
 
     private Expense requireExpenseInGroup(String groupId, String expenseId, String requesterUserId) {

@@ -5,6 +5,8 @@ package com.splitwise.entity;
 // all assumed to be in that currency (no per-expense currency, no FX conversion here).
 public enum Currency {
     INR("₹"),
+    // "Rs." rather than the Sinhala "රු" so it reads the same in every font and in CSV exports.
+    LKR("Rs."),
     USD("$"),
     EUR("€"),
     GBP("£"),

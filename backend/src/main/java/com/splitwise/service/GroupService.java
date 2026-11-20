@@ -101,7 +101,9 @@ public class GroupService {
 
         ValidationUtil.requireMembership(members, requesterUserId);
 
-        User invitee = userRepository.findByEmail(req.email())
+        // Unfinished sign-ups count as "no account": same message, so pending sign-ups aren't revealed.
+        User invitee = userRepository.findByEmailNormalized(req.email())
+                .filter(User::isEmailVerified)
                 .orElseThrow(() -> new BadRequestException("No account found with this email — they need to sign up first"));
 
         boolean alreadyMember = members.stream().anyMatch(m -> m.getUser().getId().equals(invitee.getId()));
