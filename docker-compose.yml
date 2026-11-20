@@ -1,0 +1,79 @@
+# Runs the whole app locally: Postgres + Spring Boot API + Next.js, like production.
+#
+#   docker compose up --build        then open http://localhost:3000
+#   docker compose down              stop (add -v to also delete the database volume)
+#
+# The defaults below are for local use only. For anything public, set real values in a
+# root-level .env file (see .env.example), which Compose reads automatically.
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: splitwise
+      POSTGRES_USER: splitwise
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-splitwise-local}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U splitwise -d splitwise"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Catches every email the app sends (nothing reaches real inboxes). Open
+  # http://localhost:8025 to read sign-up codes.
+  mailpit:
+    image: axllent/mailpit:v1.21
+    ports:
+      - "${MAILPIT_PORT:-8025}:8025"
+
+  backend:
+    build: ./backend
+    depends_on:
+      db:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/splitwise
+      DB_USERNAME: splitwise
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-splitwise-local}
+      JWT_SECRET: ${JWT_SECRET:-local-only-jwt-secret-change-me-0123456789abcdef}
+      PROXY_SHARED_SECRET: ${PROXY_SHARED_SECRET:-local-only-proxy-secret-0123456789}
+      # Must be the address you open in the browser: requests reach the API through the Next
+      # proxy but keep the browser's Origin header, and any other origin gets a 403.
+      CORS_ALLOWED_ORIGINS: http://localhost:${WEB_PORT:-3000}
+      # Chrome, Edge and Firefox accept Secure cookies on http://localhost.
+      AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-true}
+      # Local emails go to Mailpit. To send real ones through Gmail instead, set these in .env
+      # (see README > Email).
+      MAIL_HOST: ${MAIL_HOST:-mailpit}
+      MAIL_PORT: ${MAIL_PORT:-1025}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_SMTP_AUTH: ${MAIL_SMTP_AUTH:-false}
+      MAIL_STARTTLS: ${MAIL_STARTTLS:-false}
+      MAIL_FROM: ${MAIL_FROM:-splitwise@localhost}
+    # Not published: only the frontend talks to it. Uncomment to call the API directly.
+    # ports:
+    #   - "8080:8080"
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        BACKEND_URL: http://backend:8080
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      PROXY_SHARED_SECRET: ${PROXY_SHARED_SECRET:-local-only-proxy-secret-0123456789}
+      # No load balancer in front locally, so there's no X-Forwarded-For to read.
+      TRUSTED_PROXY_HOPS: ${TRUSTED_PROXY_HOPS:-0}
+    ports:
+      # WEB_PORT=3100 docker compose up   if 3000 is already taken (e.g. by npm run dev).
+      - "${WEB_PORT:-3000}:3000"
+
+volumes:
+  db-data:
