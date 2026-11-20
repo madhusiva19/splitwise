@@ -8,5 +8,6 @@ public enum NotificationType {
     RECURRING_EXPENSE_PAUSED,
     MEMBER_LEFT,
     PAYMENT_REMINDER,
-    SETTLE_UP_NUDGE
+    SETTLE_UP_NUDGE,
+    BILL_STARTED
 }

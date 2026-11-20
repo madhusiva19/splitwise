@@ -9,6 +9,7 @@ import AddExpenseForm from "@/components/AddExpenseForm";
 import CategoryBreakdownChart from "@/components/CategoryBreakdownChart";
 import SpendingTrendInsights from "@/components/SpendingTrendInsights";
 import ExpenseItem from "@/components/group/ExpenseItem";
+import LiveBillsSection from "@/components/group/LiveBillsSection";
 import { useCurrency } from "@/lib/currency";
 import { GroupMember } from "@/lib/groups";
 import {
@@ -101,6 +102,8 @@ export default function ExpensesTab({
 
   return (
     <div>
+      <LiveBillsSection groupId={groupId} />
+
       <div className="mb-4 flex items-center justify-between gap-3">
         {expenses !== null && expenses.length > 0 && (
           <p className="font-sans text-sm text-ink-muted">

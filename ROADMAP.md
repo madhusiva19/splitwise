@@ -109,7 +109,7 @@ Agreed 2026-10-29. Build in this order, and only after the current work is finis
 
 | # | Feature | What it involves | Effort |
 |---|---|---|---|
-| 1 | **Live bill-splitting at the table** | One person enters the bill; others open a link and tap the items they had; shares update live for everyone. Builds on itemized entry (`lib/itemizedSplit.ts`) and SSE. Needs a "draft bill" stored server-side and new SSE event types. | M |
+| 1 | ~~**Live bill-splitting at the table**~~ (built, needs a manual two-browser test; migration `V9`) | One person enters the bill; others open a link and tap the items they had; shares update live for everyone. Builds on itemized entry (`lib/itemizedSplit.ts`) and SSE. Needs a "draft bill" stored server-side and new SSE event types. | M |
 | 2 | **Income-fair splits** | A weight per member (e.g. 60/40), saved per group and applied as a split option. A new split type or a preset on top of `PERCENTAGE`. Needs a migration for the weights. | S |
 | 3 | **Who-owes-whom diagram** | A graph of the group's debts before and after simplification, drawn from `/balances` and `/settlements/suggestions`. Frontend only. | S–M |
 | 4 | **Confirm or dispute an expense** | Participants mark an expense "looks right" or "dispute". Disputed amounts show as pending and are excluded from (or flagged in) balances and settle-up suggestions. Touches `ExpenseService.computeBalances`; needs a migration and tests. | M |

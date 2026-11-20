@@ -18,6 +18,7 @@ import com.splitwise.repository.GroupRepository;
 import com.splitwise.repository.NotificationRepository;
 import com.splitwise.repository.RecurringExpenseTemplateRepository;
 import com.splitwise.repository.SettlementRepository;
+import com.splitwise.repository.TableBillRepository;
 import com.splitwise.repository.UserRepository;
 import com.splitwise.util.ValidationUtil;
 import lombok.RequiredArgsConstructor;
@@ -45,6 +46,7 @@ public class GroupService {
     private final NotificationRepository notificationRepository;
     private final ExpenseService expenseService;
     private final ExpenseReceiptRepository expenseReceiptRepository;
+    private final TableBillRepository tableBillRepository;
 
     @Transactional
     public GroupResponse createGroup(String creatorUserId, CreateGroupRequest req) {
@@ -151,6 +153,7 @@ public class GroupService {
         expenseReceiptRepository.deleteAll(expenseReceiptRepository.findByExpenseIdIn(
                 groupExpenses.stream().map(Expense::getId).toList()));
 
+        tableBillRepository.deleteAll(tableBillRepository.findByGroupId(groupId));
         recurringExpenseTemplateRepository.deleteAll(recurringExpenseTemplateRepository.findByGroupId(groupId));
         expenseRepository.deleteAll(groupExpenses);
         settlementRepository.deleteAll(settlementRepository.findByGroupId(groupId));
