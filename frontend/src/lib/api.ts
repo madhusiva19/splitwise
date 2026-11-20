@@ -66,6 +66,20 @@ export async function authedFetch(path: string, init: RequestInit = {}): Promise
   return res;
 }
 
+/** An error response from the API: the message to show, plus the HTTP status and, for some
+ * errors, a machine-readable code (e.g. "EMAIL_NOT_VERIFIED"). */
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code?: string;
+
+  constructor(message: string, status: number, code?: string) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = code;
+  }
+}
+
 export async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
   const headers = new Headers(options.headers);
   // FormData must set its own multipart Content-Type (with the boundary).
@@ -77,7 +91,7 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
 
   if (!res.ok) {
     const body = await res.json().catch(() => ({ message: res.statusText }));
-    throw new Error(body.message || "Request failed");
+    throw new ApiError(body.message || "Request failed", res.status, body.code);
   }
 
   // 204 No Content (e.g. logout) has no body to parse

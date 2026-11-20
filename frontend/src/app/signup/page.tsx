@@ -6,8 +6,8 @@ import AuthCard from "@/components/AuthCard";
 import Field from "@/components/Field";
 import ErrorBanner from "@/components/ErrorBanner";
 import Button from "@/components/Button";
-import { apiFetch } from "@/lib/api";
-import { clearLegacyAuthStorage, AuthResponse } from "@/lib/auth";
+import { clearLegacyAuthStorage } from "@/lib/auth";
+import { savePending, signup } from "@/lib/verification";
 
 export default function SignupPage() {
   const router = useRouter();
@@ -23,13 +23,11 @@ export default function SignupPage() {
     setLoading(true);
 
     try {
-      // The backend sets the auth cookies on this response; nothing to store here.
-      await apiFetch<AuthResponse>("/auth/signup", {
-        method: "POST",
-        body: JSON.stringify({ name, email, password }),
-      });
+      // No session yet: the account is usable once the emailed code is entered.
+      const pending = await signup(name, email, password);
       clearLegacyAuthStorage();
-      router.push("/");
+      savePending(pending);
+      router.push("/verify-email");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Sign up failed");
       setLoading(false);
@@ -56,6 +54,7 @@ export default function SignupPage() {
           placeholder="you@example.com"
           required
           autoComplete="email"
+          hint="We'll email you a 6-digit code to confirm it's yours."
         />
         <Field
           label="Password"
@@ -66,6 +65,7 @@ export default function SignupPage() {
           required
           minLength={8}
           autoComplete="new-password"
+          hint="8 to 72 characters. A short phrase is easier to remember than symbols. Common passwords aren't allowed."
         />
 
         {error && <ErrorBanner message={error} />}

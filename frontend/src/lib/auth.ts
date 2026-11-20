@@ -29,6 +29,26 @@ export async function getCurrentUser(): Promise<AuthResponse | null> {
   return res.json();
 }
 
+// Ends every session for this account (all browsers and devices, including this one) and
+// sends the user to /login. Unlike logout(), a failure is reported, since the user is relying
+// on the other devices really being signed out.
+/**
+ * Needs the current password. Other devices are signed out; the backend sets new cookies for
+ * this browser, so the user stays signed in here.
+ */
+export function changePassword(currentPassword: string, newPassword: string): Promise<AuthResponse> {
+  return apiFetch<AuthResponse>("/users/me/password", {
+    method: "POST",
+    body: JSON.stringify({ currentPassword, newPassword }),
+  });
+}
+
+export async function logoutEverywhere(): Promise<void> {
+  await apiFetch<void>("/users/me/logout-all", { method: "POST" });
+  clearLegacyAuthStorage();
+  window.location.href = "/login";
+}
+
 // Revokes the refresh token server-side and clears the auth cookies (best-effort — the user is
 // sent to /login either way).
 export async function logout(): Promise<void> {

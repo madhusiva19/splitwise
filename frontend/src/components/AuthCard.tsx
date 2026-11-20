@@ -2,7 +2,8 @@ import Link from "next/link";
 import ThemeToggle from "@/components/ThemeToggle";
 
 interface AuthCardProps {
-  mode: "login" | "signup";
+  /** "verify" (sign-up code) and "reset" (forgot password): neither tab is active. */
+  mode: "login" | "signup" | "verify" | "reset";
   children: React.ReactNode;
 }
 

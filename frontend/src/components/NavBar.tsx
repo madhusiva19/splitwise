@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import ThemeToggle from "@/components/ThemeToggle";
 import { Skeleton } from "@/components/Skeleton";
-import { logout } from "@/lib/auth";
+import AccountMenu from "@/components/AccountMenu";
 import {
   listNotifications,
   getUnreadCount,
@@ -116,28 +116,6 @@ export default function NavBar() {
 
         <div className="flex items-center gap-1">
           <ThemeToggle />
-          <button
-            type="button"
-            onClick={() => logout()}
-            aria-label="Log out"
-            title="Log out"
-            className="flex h-9 w-9 items-center justify-center rounded-full text-ink transition-colors hover:bg-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={1.75}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="h-5 w-5"
-              aria-hidden="true"
-            >
-              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-              <path d="M16 17l5-5-5-5" />
-              <path d="M21 12H9" />
-            </svg>
-          </button>
           <div className="relative" ref={panelRef}>
             <button
               type="button"
@@ -226,6 +204,7 @@ export default function NavBar() {
               </div>
             )}
           </div>
+          <AccountMenu />
         </div>
       </div>
     </header>

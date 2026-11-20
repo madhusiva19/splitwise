@@ -10,6 +10,8 @@ interface FieldProps {
   minLength?: number;
   autoComplete?: string;
   error?: string;
+  /** Short help text under the input (hidden while an error is shown). */
+  hint?: string;
   onBlur?: () => void;
 }
 
@@ -23,8 +25,10 @@ export default function Field({
   minLength,
   autoComplete,
   error,
+  hint,
   onBlur,
 }: FieldProps) {
+  const hintId = hint ? `${label.replace(/\s+/g, "-").toLowerCase()}-hint` : undefined;
   return (
     <label className="block">
       <span className="block font-sans text-sm font-medium text-ink-muted">{label}</span>
@@ -38,13 +42,22 @@ export default function Field({
         minLength={minLength}
         autoComplete={autoComplete}
         aria-invalid={!!error}
+        aria-describedby={!error && hintId ? hintId : undefined}
         className={`mt-1.5 w-full rounded-xl border bg-surface-muted px-4 py-2.5 font-sans text-ink outline-none transition-colors focus:ring-2 focus:ring-offset-0 ${
           error
             ? "border-negative focus:border-negative focus:ring-negative/20"
             : "border-transparent focus:border-primary focus:ring-primary/20"
         }`}
       />
-      {error && <span className="mt-1.5 block font-sans text-xs text-negative">{error}</span>}
+      {error ? (
+        <span className="mt-1.5 block font-sans text-xs text-negative">{error}</span>
+      ) : (
+        hint && (
+          <span id={hintId} className="mt-1.5 block font-sans text-xs text-ink-muted">
+            {hint}
+          </span>
+        )
+      )}
     </label>
   );
 }
