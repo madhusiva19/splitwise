@@ -30,14 +30,25 @@ work on `dev`. Supersedes the 2026-09-05 version, which listed most of the build
 - **Tests**: Vitest (`npm test`), 32 unit tests for `itemizedSplit.ts` (12), `api.ts` (14) and `auth.ts` (6)
 
 ### Known gaps
-- **Login rate limit is shared behind the Next.js proxy**: the proxy doesn't add the real client IP to `X-Forwarded-For` (and passes a client-supplied one through), so it can't be a trusted proxy. All login traffic through it shares one bucket. Fine locally; in production, route `/api` at a real reverse proxy and trust that instead.
-- **No refresh-token reuse detection**: replaying a rotated refresh token is rejected, but it doesn't revoke the rest of that token family.
-- **No frontend component tests**: Vitest covers `lib/itemizedSplit.ts` and `lib/api.ts` (22 tests), but no React component or page is tested. Adding them needs jsdom and React Testing Library.
-- **No PDF export**: only CSV, and only for balances.
+- **No frontend component tests**: Vitest covers `lib/itemizedSplit.ts`, `lib/api.ts` and `lib/auth.ts` (32 tests), but no React component or page is tested. Adding them needs jsdom and React Testing Library.
+- **PDF shaping for Sinhala and Tamil is approximate**: the glyphs render (embedded Noto fonts), but OpenPDF does no complex-script shaping, so some vowel signs and conjuncts are placed less precisely than in a browser.
 - **No FX conversion**: one currency per group; there is no mixed-currency group.
 - **Single-instance assumptions**: rate-limit windows and SSE emitters live in memory, so running more than one backend instance would split them.
-- **A permanently failing recurring template is retried every hour**: e.g. one whose participant has left the group. It no longer blocks other templates, but it logs an error each run until someone deactivates it. There's no failure counter or auto-deactivation.
-- **`show-sql: true`** is on in `application.yml`, which is noisy in any shared environment.
+
+### Done on 2026-11-10 (Phase 1)
+- **PDF export** of a group summary (see Build Order 11).
+- **Recurring templates pause themselves** after `RECURRING_MAX_CONSECUTIVE_FAILURES` (default 3) permanent failures in a row (the app rejected the expense, e.g. a participant left). The creator gets a `RECURRING_EXPENSE_PAUSED` notification and the Recurring tab shows why. Transient errors (DB timeouts) are retried without counting. Migration `V5`.
+- **Refresh-token reuse detection**: each login starts a token family (`family_id`). Replaying a rotated token revokes the whole family. A replay within 10 seconds of rotation is treated as two tabs racing: it gets a 401 but the family and the browser's cookies are left alone. Logout revokes the family. Revoked tokens are kept until they expire so a late replay is still recognised.
+- **Bug fix**: JWTs now carry a random `jti`. Before, a login and a refresh in the same second produced identical tokens and the refresh failed with a 500 (unique `token_hash`).
+- **LKR** added as a currency (`Rs.`). INR is still the default.
+- `show-sql` is now off by default (`JPA_SHOW_SQL`).
+
+### Done on 2026-11-10 (Phase 2, deploy readiness)
+- Dockerfiles for both apps (multi-stage, non-root, health checks) and `docker-compose.yml` for the full stack. Verified end to end: migrations on a fresh database, signup, expenses, PDF, SSE, security headers.
+- Backend: `/actuator/health` (liveness/readiness), graceful shutdown, `PORT` support, small Hikari pool, startup check that `JWT_SECRET` is at least 32 bytes.
+- **Per-visitor login rate limit behind the Next.js proxy**: `src/middleware.ts` passes the visitor IP plus `PROXY_SHARED_SECRET`; the API trusts the IP only with the right secret. Verified: one visitor is blocked after 10 attempts while another is not, and spoofed headers don't help.
+- Security headers on every page (CSP, HSTS, `X-Frame-Options: DENY`, `nosniff`, Referrer-Policy, Permissions-Policy). Verified no CSP violations in the browser.
+- GitHub Actions CI and a Render blueprint (`render.yaml`). Deployment guide in the README.
 - **The `globals.css` type error is editor-only**: `npx tsc --noEmit` passes. `src/types/css.d.ts` (`declare module '*.css';`) was added so the editor's TypeScript stops flagging `import "./globals.css"`.
 
 ---
@@ -54,7 +65,7 @@ work on `dev`. Supersedes the 2026-09-05 version, which listed most of the build
 8. [x] **Itemized expense entry**
 9. [x] **Expense receipts**: upload, view, replace, delete
 10. [x] **Spending trend insights**: `/spending-trend` endpoint and `SpendingTrendInsights` on the Expenses tab. Not yet committed: the component is still an untracked file.
-11. [ ] **Export group summary as PDF**: not started (CSV of balances exists)
+11. [x] **Export group summary as PDF**: `GET /groups/{id}/summary.pdf?tz=…` (OpenPDF, embedded Noto fonts with Sinhala and Tamil fallback), "Export PDF summary" on the Balances tab
 12. [x] **Re-evaluate token storage**: moved to httpOnly cookies behind a same-origin `/api` proxy, with double-submit CSRF
 13. [ ] **Live FX conversion**: not started, depends on mixed-currency groups
 
@@ -67,13 +78,26 @@ The frontend (`lib/notifications.ts`) reads `/notifications/stream` with `authed
 
 ---
 
+### Security phase (2026-11-11)
+Done:
+- [x] Password rules: 8 to 72 bytes, common passwords and the email itself refused (`PasswordPolicy`)
+- [x] Per-account sign-in lock, on top of the per-IP limit (`LoginAttemptService`); same behaviour and timing for unknown emails
+- [x] Emails lowercased and matched case-insensitively
+- [x] Receipt uploads: real type from the file's signature bytes; file names cleaned
+- [x] Log out of all devices (account menu), migration `V6`
+- [x] Fixed: a token for a deleted account caused a server error instead of "not logged in"
+
+To do (needs email; decided: Gmail SMTP with an app password, Mailpit for local testing):
+- [x] Sign-up verification with a one-time code (OTP) emailed on first sign-up only (migration `V7`, Mailpit in docker-compose)
+- [x] Forgot password (emailed code), then sign out everywhere, plus a "password changed" email (migration `V8`: codes now have a purpose)
+- [x] Change password while logged in (current password required), then sign out other devices (new Account page)
+
 ## Next up
 
-1. **Commit the outstanding `dev` work** (V4 migration, new components, refactors) and merge to `main`
-2. **PDF export** of a group summary
-3. **Auto-deactivate recurring templates that keep failing**, and notify their creator
-4. **Frontend component tests** (jsdom + React Testing Library), starting with `AddExpenseForm` and `ItemizedExpenseEntry`
-5. **Refresh-token reuse detection**: revoke the whole token family when a rotated token is replayed
+1. **Deploy** to Render + Neon (README > Deploying)
+2. **Phase 3, UI**: review and redesign, who-owes-whom diagram, accessibility pass
+3. **Frontend component tests** (jsdom + React Testing Library), starting with `AddExpenseForm` and `ItemizedExpenseEntry`
+4. **Step 0 (below)**: the app name, and whether LKR becomes the default
 
 ---
 
@@ -92,4 +116,4 @@ Agreed 2026-10-29. Build in this order, and only after the current work is finis
 | 3 | **Who-owes-whom diagram** | A graph of the group's debts before and after simplification, drawn from `/balances` and `/settlements/suggestions`. Frontend only. | S–M |
 | 4 | **Confirm or dispute an expense** | Participants mark an expense "looks right" or "dispute". Disputed amounts show as pending and are excluded from (or flagged in) balances and settle-up suggestions. Touches `ExpenseService.computeBalances`; needs a migration and tests. | M |
 | 5 | **Edit history and undo** | Record who changed what on each expense; restore deleted expenses. Needs an audit table (migration) and soft delete, and balances must ignore deleted rows. | M |
-| 6 | **Password reset** | "Forgot password" by email link, with a single-use, expiring, hashed reset token. **Needs an email provider (SMTP or a service), which the app doesn't have yet.** Choose one before starting. Revoke all refresh tokens when a password is reset. | M |
+| 6 | ~~**Password reset**~~ | Done in the Security phase: emailed reset code, all sessions revoked on reset. | — |
