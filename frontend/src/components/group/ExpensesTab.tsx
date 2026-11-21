@@ -231,6 +231,7 @@ export default function ExpensesTab({
               setExpenseSearch(e.target.value);
               setVisibleExpenseCount(10);
             }}
+            aria-label="Search expenses"
             placeholder="Search expenses…"
             className="min-w-0 flex-1 rounded-xl border border-transparent bg-surface-muted px-4 py-2 font-sans text-sm text-ink outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20"
           />

@@ -48,7 +48,7 @@ export default function AccountMenu() {
   }
 
   const itemClass =
-    "block w-full px-4 py-2.5 text-left font-sans text-sm text-ink transition-colors hover:bg-surface-muted focus-visible:bg-surface-muted focus-visible:outline-none";
+    "block w-full px-4 py-2.5 text-left font-sans text-sm text-ink transition-colors hover:bg-surface-muted focus-visible:bg-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary";
 
   return (
     <div className="relative" ref={ref}>
@@ -57,7 +57,6 @@ export default function AccountMenu() {
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-label="Account"
-        aria-haspopup="menu"
         aria-expanded={open}
         className="flex h-9 w-9 items-center justify-center rounded-full text-ink transition-colors hover:bg-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
       >
@@ -78,18 +77,16 @@ export default function AccountMenu() {
 
       {open && (
         <div
-          role="menu"
           className="absolute right-0 z-50 mt-2 w-60 overflow-hidden rounded-2xl border border-border bg-surface py-1 shadow-card dark:shadow-card-dark"
         >
-          <Link href="/account" role="menuitem" className={itemClass} onClick={() => setOpen(false)}>
+          <Link href="/account" className={itemClass} onClick={() => setOpen(false)}>
             Account &amp; password
           </Link>
-          <button type="button" role="menuitem" className={itemClass} onClick={() => logout()}>
+          <button type="button" className={itemClass} onClick={() => logout()}>
             Log out
           </button>
           <button
             type="button"
-            role="menuitem"
             className={`${itemClass} text-negative`}
             onClick={() => {
               setOpen(false);

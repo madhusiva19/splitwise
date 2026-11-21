@@ -9,7 +9,7 @@ interface AuthCardProps {
 
 export default function AuthCard({ mode, children }: AuthCardProps) {
   return (
-    <div className="relative flex min-h-screen items-center justify-center bg-bg px-4">
+    <main id="main" tabIndex={-1} className="relative flex min-h-screen items-center justify-center bg-bg px-4 outline-none">
       <div className="absolute right-4 top-4">
         <ThemeToggle />
       </div>
@@ -28,7 +28,7 @@ export default function AuthCard({ mode, children }: AuthCardProps) {
           <Link
             href="/login"
             className={`flex-1 rounded-full py-1.5 text-center font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
-              mode === "login" ? "bg-primary text-white" : "text-ink-muted hover:text-ink"
+              mode === "login" ? "bg-primary text-on-primary" : "text-ink-muted hover:text-ink"
             }`}
             aria-current={mode === "login" ? "page" : undefined}
           >
@@ -37,7 +37,7 @@ export default function AuthCard({ mode, children }: AuthCardProps) {
           <Link
             href="/signup"
             className={`flex-1 rounded-full py-1.5 text-center font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
-              mode === "signup" ? "bg-primary text-white" : "text-ink-muted hover:text-ink"
+              mode === "signup" ? "bg-primary text-on-primary" : "text-ink-muted hover:text-ink"
             }`}
             aria-current={mode === "signup" ? "page" : undefined}
           >
@@ -47,6 +47,6 @@ export default function AuthCard({ mode, children }: AuthCardProps) {
 
         {children}
       </div>
-    </div>
+    </main>
   );
 }

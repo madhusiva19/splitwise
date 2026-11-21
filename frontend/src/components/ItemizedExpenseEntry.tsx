@@ -72,6 +72,7 @@ export default function ItemizedExpenseEntry({ members, onChange }: ItemizedExpe
                 type="text"
                 value={item.label}
                 onChange={(e) => updateItem(item.id, { label: e.target.value })}
+                aria-label={`Item ${index + 1} name`}
                 placeholder={`Item ${index + 1}`}
                 className="min-w-0 flex-1 rounded-lg border border-transparent bg-surface-muted px-2.5 py-1.5 font-sans text-sm text-ink outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
               />
@@ -80,6 +81,7 @@ export default function ItemizedExpenseEntry({ members, onChange }: ItemizedExpe
                 step="0.01"
                 value={item.price}
                 onChange={(e) => updateItem(item.id, { price: e.target.value })}
+                aria-label={`Item ${index + 1} price`}
                 placeholder="0.00"
                 className="w-24 rounded-lg border border-transparent bg-surface-muted px-2.5 py-1.5 text-right font-sans text-sm text-ink outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
               />
@@ -88,7 +90,7 @@ export default function ItemizedExpenseEntry({ members, onChange }: ItemizedExpe
                   type="button"
                   onClick={() => removeItem(item.id)}
                   aria-label={`Remove ${item.label || `item ${index + 1}`}`}
-                  className="shrink-0 rounded-full font-sans text-xs text-ink-muted transition-colors hover:text-negative focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-sans text-xs text-ink-muted transition-colors hover:text-negative focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 >
                   ✕
                 </button>
@@ -103,9 +105,9 @@ export default function ItemizedExpenseEntry({ members, onChange }: ItemizedExpe
                     type="button"
                     onClick={() => toggleAssignee(item.id, member.userId)}
                     aria-pressed={selected}
-                    className={`rounded-full px-2.5 py-0.5 font-sans text-xs transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+                    className={`rounded-full px-3 py-1.5 font-sans text-xs transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
                       selected
-                        ? "bg-primary text-white"
+                        ? "bg-primary text-on-primary"
                         : "bg-surface-muted text-ink-muted hover:text-ink"
                     }`}
                   >
@@ -128,7 +130,7 @@ export default function ItemizedExpenseEntry({ members, onChange }: ItemizedExpe
 
       <label className="block">
         <span className="block font-sans text-sm font-medium text-ink-muted">
-          Tax / tip / extra <span className="text-ink-muted/60">(optional, split proportionally)</span>
+          Tax / tip / extra <span className="text-ink-muted">(optional, split proportionally)</span>
         </span>
         <input
           type="number"

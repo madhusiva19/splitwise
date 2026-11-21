@@ -129,7 +129,7 @@ export default function LiveBillPage() {
         </Link>
 
         <div className="mb-6">
-          <h1 className="font-display text-2xl font-semibold text-ink">{bill.title}</h1>
+          <h1 className="font-sans text-2xl font-extrabold text-ink sm:text-3xl">{bill.title}</h1>
           <p className="mt-1 font-sans text-sm text-ink-muted">
             {isOpen
               ? `${bill.createdByName} is paying. Tap the items you had.`
@@ -183,7 +183,7 @@ export default function LiveBillPage() {
                           disabled={busy}
                           onClick={() => run(() => removeBillItem(groupId, billId, item.id))}
                           aria-label={`Remove ${item.label}`}
-                          className="rounded-full font-sans text-xs text-ink-muted transition-colors hover:text-negative focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-full font-sans text-xs text-ink-muted transition-colors hover:text-negative focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
                         >
                           ✕
                         </button>
@@ -196,8 +196,8 @@ export default function LiveBillPage() {
                       disabled={busy}
                       aria-pressed={mine}
                       onClick={() => run(() => setClaim(groupId, billId, item.id, !mine))}
-                      className={`mt-3 rounded-full px-3.5 py-1.5 font-sans text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 ${
-                        mine ? "bg-primary text-white" : "bg-surface-muted text-ink-muted hover:text-ink"
+                      className={`mt-3 min-h-11 w-full rounded-full px-4 py-2 font-sans text-sm font-semibold sm:w-auto transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 ${
+                        mine ? "bg-primary text-on-primary" : "bg-surface-muted text-ink-muted hover:text-ink"
                       }`}
                     >
                       {mine ? "✓ That’s mine" : "That’s mine"}

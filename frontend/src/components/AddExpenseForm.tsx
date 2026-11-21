@@ -200,7 +200,7 @@ export default function AddExpenseForm({ groupId, members, expense, onSaved, onC
                   aria-pressed={selected}
                   className={`rounded-full px-3.5 py-1.5 font-sans text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
                     selected
-                      ? "bg-primary text-white"
+                      ? "bg-primary text-on-primary"
                       : "bg-surface-muted text-ink-muted hover:text-ink"
                   }`}
                 >
@@ -221,7 +221,7 @@ export default function AddExpenseForm({ groupId, members, expense, onSaved, onC
 
       <div>
         <span className="mb-2 block font-sans text-sm font-medium text-ink-muted">
-          Category <span className="text-ink-muted/60">(optional)</span>
+          Category <span className="text-ink-muted">(optional)</span>
         </span>
         <div className="flex flex-wrap gap-2">
           {EXPENSE_CATEGORIES.map((c) => {
@@ -234,7 +234,7 @@ export default function AddExpenseForm({ groupId, members, expense, onSaved, onC
                 aria-pressed={selected}
                 className={`rounded-full px-3.5 py-1.5 font-sans text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
                   selected
-                    ? "bg-primary text-white"
+                    ? "bg-primary text-on-primary"
                     : "bg-surface-muted text-ink-muted hover:text-ink"
                 }`}
               >
@@ -274,6 +274,7 @@ export default function AddExpenseForm({ groupId, members, expense, onSaved, onC
                     onChange={(e) =>
                       setShareInputs((prev) => ({ ...prev, [member.userId]: e.target.value }))
                     }
+                    aria-label={`${member.name}'s ${splitType === "PERCENTAGE" ? "percentage" : "share"}`}
                     placeholder={splitType === "PERCENTAGE" ? "%" : "0.00"}
                     className="w-24 rounded-lg border border-transparent bg-surface-muted px-2 py-1 text-right font-sans text-sm text-ink outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
                   />

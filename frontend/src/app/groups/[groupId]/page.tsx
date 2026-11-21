@@ -177,7 +177,7 @@ export default function GroupDetailPage() {
               type="button"
               onClick={() => setTab(t)}
               className={`rounded-full px-3.5 py-1.5 font-semibold transition-colors focus-visible:relative focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
-                tab === t ? "bg-primary text-white" : "text-ink-muted hover:text-ink"
+                tab === t ? "bg-primary text-on-primary" : "text-ink-muted hover:text-ink"
               }`}
               aria-current={tab === t ? "page" : undefined}
             >

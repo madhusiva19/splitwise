@@ -151,7 +151,7 @@ export default function LiveBillsSection({ groupId }: LiveBillsSectionProps) {
                       type="button"
                       onClick={() => setItems((prev) => prev.filter((it) => it.id !== item.id))}
                       aria-label={`Remove item ${index + 1}`}
-                      className="shrink-0 rounded-full font-sans text-xs text-ink-muted transition-colors hover:text-negative focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-sans text-xs text-ink-muted transition-colors hover:text-negative focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                     >
                       ✕
                     </button>
@@ -169,7 +169,7 @@ export default function LiveBillsSection({ groupId }: LiveBillsSectionProps) {
 
             <label className="block">
               <span className="block font-sans text-sm font-medium text-ink-muted">
-                Tax / tip / service charge <span className="text-ink-muted/60">(optional, split proportionally)</span>
+                Tax / tip / service charge <span className="text-ink-muted">(optional, split proportionally)</span>
               </span>
               <input
                 type="number"

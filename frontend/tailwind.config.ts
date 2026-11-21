@@ -26,6 +26,9 @@ const config: Config = {
         },
         positive: "rgb(var(--color-positive) / <alpha-value>)",
         negative: "rgb(var(--color-negative) / <alpha-value>)",
+        // Text on a filled primary / negative background: white in light mode, dark in dark mode.
+        "on-primary": "rgb(var(--color-on-primary) / <alpha-value>)",
+        "on-negative": "rgb(var(--color-on-negative) / <alpha-value>)",
       },
       fontFamily: {
         sans: ["var(--font-inter)", "sans-serif"],

@@ -71,7 +71,7 @@ function RecurringExpenseItem({
               type="button"
               onClick={handleDeactivate}
               disabled={deactivating}
-              className="rounded-full border border-negative px-3 py-1 font-sans text-xs font-semibold text-negative transition-colors hover:bg-negative hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-negative disabled:cursor-not-allowed disabled:opacity-60"
+              className="rounded-full border border-negative px-3 py-1 font-sans text-xs font-semibold text-negative transition-colors hover:bg-negative hover:text-on-negative focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-negative disabled:cursor-not-allowed disabled:opacity-60"
             >
               {deactivating ? "…" : "Cancel"}
             </button>

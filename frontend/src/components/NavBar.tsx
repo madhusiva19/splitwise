@@ -33,6 +33,7 @@ export default function NavBar() {
   const [unreadCount, setUnreadCount] = useState(0);
   const [notifications, setNotifications] = useState<NotificationResponse[] | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const bellRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     refreshUnreadCount();
@@ -59,8 +60,18 @@ export default function NavBar() {
         setOpen(false);
       }
     }
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setOpen(false);
+        bellRef.current?.focus();
+      }
+    }
     document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
   }, [open]);
 
   async function refreshUnreadCount() {
@@ -118,9 +129,12 @@ export default function NavBar() {
           <ThemeToggle />
           <div className="relative" ref={panelRef}>
             <button
+              ref={bellRef}
               type="button"
               onClick={togglePanel}
-              aria-label="Notifications"
+              aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : "Notifications"}
+              aria-expanded={open}
+              aria-controls="notifications-panel"
               className="relative flex h-9 w-9 items-center justify-center rounded-full text-ink transition-colors hover:bg-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
               <svg
@@ -137,14 +151,14 @@ export default function NavBar() {
                 <path d="M13.73 21a2 2 0 0 1-3.46 0" />
               </svg>
               {unreadCount > 0 && (
-                <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-negative px-1 font-sans text-[10px] font-bold leading-none text-white">
+                <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-negative px-1 font-sans text-[11px] font-bold leading-none text-on-negative">
                   {unreadCount > 99 ? "99+" : unreadCount}
                 </span>
               )}
             </button>
 
             {open && (
-              <div className="absolute right-0 z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-border bg-surface shadow-card dark:shadow-card-dark">
+              <div id="notifications-panel" className="absolute right-0 z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-border bg-surface shadow-card dark:shadow-card-dark">
                 <div className="flex items-center justify-between px-4 pb-3 pt-4">
                   <h2 className="font-sans text-xs font-bold uppercase tracking-widest text-ink-muted">
                     Notifications
@@ -179,7 +193,7 @@ export default function NavBar() {
                           <button
                             type="button"
                             onClick={() => handleNotificationClick(n)}
-                            className="flex w-full items-start gap-2.5 px-4 py-3 text-left transition-colors hover:bg-surface-muted focus-visible:bg-surface-muted focus-visible:outline-none"
+                            className="flex w-full items-start gap-2.5 px-4 py-3 text-left transition-colors hover:bg-surface-muted focus-visible:bg-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
                           >
                             <span
                               className={`mt-1.5 h-1.5 w-1.5 flex-shrink-0 rounded-full ${
@@ -189,9 +203,10 @@ export default function NavBar() {
                             />
                             <span className="min-w-0 flex-1">
                               <span className={`block font-sans text-sm ${n.read ? "text-ink-muted" : "text-ink"}`}>
+                                {!n.read && <span className="sr-only">Unread: </span>}
                                 {n.message}
                               </span>
-                              <span className="mt-0.5 block font-sans text-xs text-ink-muted/70">
+                              <span className="mt-0.5 block font-sans text-xs text-ink-muted">
                                 {formatRelativeTime(n.createdAt)}
                               </span>
                             </span>

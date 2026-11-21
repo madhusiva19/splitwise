@@ -7,14 +7,16 @@
   --color-surface: 255 255 255;
   --color-surface-muted: 237 234 247;
   --color-ink: 23 22 29;
-  --color-ink-muted: 142 139 152;
+  --color-ink-muted: 96 93 110;
   --color-border: 230 227 240;
-  --color-primary: 124 92 252;
+  --color-primary: 98 62 232;
   --color-primary-soft: 237 232 254;
   --color-accent: 255 198 41;
   --color-accent-soft: 255 241 199;
-  --color-positive: 46 182 125;
-  --color-negative: 240 97 90;
+  --color-positive: 14 116 74;
+  --color-negative: 190 40 40;
+  --color-on-primary: 255 255 255;
+  --color-on-negative: 255 255 255;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -23,14 +25,16 @@
     --color-surface: 38 37 45;
     --color-surface-muted: 47 46 56;
     --color-ink: 245 243 250;
-    --color-ink-muted: 148 145 160;
+    --color-ink-muted: 163 160 175;
     --color-border: 44 43 53;
-    --color-primary: 145 120 255;
+    --color-primary: 166 146 255;
     --color-primary-soft: 51 43 74;
     --color-accent: 255 198 41;
     --color-accent-soft: 61 51 27;
     --color-positive: 52 201 138;
-    --color-negative: 244 111 103;
+    --color-negative: 250 126 118;
+    --color-on-primary: 24 23 29;
+    --color-on-negative: 24 23 29;
   }
 }
 
@@ -39,14 +43,16 @@
   --color-surface: 38 37 45;
   --color-surface-muted: 47 46 56;
   --color-ink: 245 243 250;
-  --color-ink-muted: 148 145 160;
+  --color-ink-muted: 163 160 175;
   --color-border: 44 43 53;
-  --color-primary: 145 120 255;
+  --color-primary: 166 146 255;
   --color-primary-soft: 51 43 74;
   --color-accent: 255 198 41;
   --color-accent-soft: 61 51 27;
   --color-positive: 52 201 138;
-  --color-negative: 244 111 103;
+  --color-negative: 250 126 118;
+  --color-on-primary: 24 23 29;
+  --color-on-negative: 24 23 29;
 }
 
 @layer base {

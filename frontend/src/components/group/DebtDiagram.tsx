@@ -28,7 +28,7 @@ const WIDTH = 440;
 const HEIGHT = 340;
 const CX = WIDTH / 2;
 const CY = HEIGHT / 2;
-const NODE_R = 20;
+const NODE_R = 22;
 
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -159,7 +159,7 @@ export default function DebtDiagram({ groupId, members, expenses, balances, sugg
           const mx = (x1 + x2) / 2;
           const my = (y1 + y2) / 2;
           const label = `${symbol}${d.amount.toFixed(2)}`;
-          const labelW = label.length * 6.4 + 10;
+          const labelW = label.length * 7.6 + 12;
           return (
             <g key={`${d.fromUserId}-${d.toUserId}`} className="text-primary">
               <line
@@ -181,7 +181,7 @@ export default function DebtDiagram({ groupId, members, expenses, balances, sugg
                 rx={9}
                 className="fill-surface stroke-border"
               />
-              <text x={mx} y={my + 4} textAnchor="middle" className="fill-ink font-sans text-[11px] font-semibold">
+              <text x={mx} y={my + 4} textAnchor="middle" className="fill-ink font-sans text-[13px] font-semibold">
                 {label}
               </text>
             </g>
@@ -194,10 +194,10 @@ export default function DebtDiagram({ groupId, members, expenses, balances, sugg
           return (
             <g key={member.userId} className={tone}>
               <circle cx={x} cy={y} r={NODE_R} className="fill-surface" stroke="currentColor" strokeWidth={2} />
-              <text x={x} y={y + 4} textAnchor="middle" className="fill-ink font-sans text-[11px] font-bold">
+              <text x={x} y={y + 4} textAnchor="middle" className="fill-ink font-sans text-[13px] font-bold">
                 {initials(member.name)}
               </text>
-              <text x={x} y={y + NODE_R + 14} textAnchor="middle" className="fill-ink-muted font-sans text-[11px]">
+              <text x={x} y={y + NODE_R + 14} textAnchor="middle" className="fill-ink-muted font-sans text-[13px]">
                 {shortName(member.name)}
               </text>
             </g>

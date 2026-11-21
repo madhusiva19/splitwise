@@ -95,7 +95,7 @@ To do (needs email; decided: Gmail SMTP with an app password, Mailpit for local 
 ## Next up
 
 1. **Deploy** to Render + Neon (README > Deploying)
-2. **Phase 3, UI**: review and redesign, accessibility pass
+2. **Phase 3, UI**: accessibility and mobile pass started 2026-11-21 (contrast tokens, dialog focus, labels, touch targets; see git log). Still to do: visual redesign, screen-reader and phone testing in a real browser
 3. **Frontend component tests** (jsdom + React Testing Library), starting with `AddExpenseForm` and `ItemizedExpenseEntry`
 4. ~~**Step 0**~~: done (no rename, LKR default)
 
