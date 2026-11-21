@@ -60,3 +60,133 @@
     @apply bg-bg text-ink font-sans transition-colors duration-200;
   }
 }
+
+/* ---- the auth-screen dog (components/AuthDog.tsx) ---- */
+@layer components {
+  .dog {
+    display: block;
+    width: 168px;
+    height: auto;
+    margin: 0 auto -30px;
+    position: relative;
+    z-index: 0;
+    overflow: visible;
+    --px: 0px;
+    --py: 0px;
+  }
+  .dog-head,
+  .dog-ear,
+  .dog-paw,
+  .dog-eye,
+  .dog-lid,
+  .dog-brow {
+    transform-box: fill-box;
+  }
+  .dog-head {
+    transform-origin: 50% 90%;
+    transition: transform 0.25s ease-out;
+    animation: dog-breathe 4s ease-in-out infinite;
+  }
+  .dog-eye {
+    transform: translate(var(--px), var(--py));
+    transition: transform 0.12s ease-out;
+  }
+  .dog-lid {
+    transform-origin: center;
+    transform: scaleY(0);
+    animation: dog-blink 5.5s infinite;
+  }
+  .dog-ear {
+    transform-origin: 50% 8%;
+    transition: transform 0.3s ease-out;
+    animation: dog-ear 6s ease-in-out infinite;
+  }
+  .dog-ear-r {
+    animation-delay: -3s;
+  }
+  .dog-tongue {
+    transform-box: fill-box;
+    transform-origin: 50% 0;
+    animation: dog-pant 1.6s ease-in-out infinite;
+  }
+  .dog-paw {
+    transform: translateY(86px);
+    transition: transform 0.4s cubic-bezier(0.3, 1.5, 0.5, 1);
+  }
+  .dog-frown {
+    display: none;
+  }
+
+  /* typing an email: tilts its head, curious */
+  .dog[data-state="typing"] .dog-head {
+    transform: rotate(-5deg);
+  }
+  /* a password field has focus: eyes covered */
+  .dog[data-state="password"] .dog-paw {
+    transform: translateY(0);
+  }
+  .dog[data-state="password"] .dog-brow {
+    transform: translateY(-3px);
+  }
+  /* something went wrong */
+  .dog[data-state="error"] {
+    animation: dog-shake 0.5s;
+  }
+  .dog[data-state="error"] .dog-smile {
+    display: none;
+  }
+  .dog[data-state="error"] .dog-frown {
+    display: inline;
+  }
+  .dog[data-state="error"] .dog-ear-l {
+    transform: rotate(18deg);
+    animation: none;
+  }
+  .dog[data-state="error"] .dog-ear-r {
+    transform: rotate(-18deg);
+    animation: none;
+  }
+  .dog[data-state="error"] .dog-brow {
+    transform: translateY(2px);
+  }
+
+  @keyframes dog-breathe {
+    0%, 100% { transform: scale(1, 1); }
+    50% { transform: scale(1.012, 1.03); }
+  }
+  @keyframes dog-blink {
+    0%, 93%, 100% { transform: scaleY(0); }
+    96% { transform: scaleY(1); }
+  }
+  @keyframes dog-ear {
+    0%, 100% { transform: rotate(0deg); }
+    50% { transform: rotate(3deg); }
+  }
+  @keyframes dog-pant {
+    0%, 100% { transform: scaleY(1); }
+    50% { transform: scaleY(1.18); }
+  }
+  @keyframes dog-shake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-8px); }
+    40% { transform: translateX(7px); }
+    60% { transform: translateX(-5px); }
+    80% { transform: translateX(3px); }
+  }
+  /* Respect the system setting: no idle movement. The dog still reacts, just without the motion. */
+  @media (prefers-reduced-motion: reduce) {
+    .dog,
+    .dog-head,
+    .dog-lid,
+    .dog-ear,
+    .dog-tongue {
+      animation: none !important;
+    }
+    .dog-head,
+    .dog-eye,
+    .dog-ear,
+    .dog-paw {
+      transition: none;
+    }
+  }
+}
