@@ -9,6 +9,7 @@ import { CardListSkeleton } from "@/components/Skeleton";
 import { downloadCsv } from "@/lib/csv";
 import { useCurrency } from "@/lib/currency";
 import DebtDiagram from "@/components/group/DebtDiagram";
+import Icon3D from "@/components/Icon3D";
 import { BalanceResponse, ExpenseResponse, SettlementSuggestion } from "@/lib/expenses";
 import { downloadGroupSummaryPdf, GroupMember } from "@/lib/groups";
 
@@ -81,10 +82,11 @@ export default function BalancesTab({
         <>
           {balanceSummary !== null && Math.abs(balanceSummary) > 0.004 && (
             <div
-              className={`mb-4 rounded-2xl px-4 py-3.5 ${
+              className={`mb-4 flex items-center gap-3 rounded-2xl px-4 py-3.5 ${
                 balanceSummary > 0 ? "bg-positive/10" : "bg-negative/10"
               }`}
             >
+              <Icon3D name="coin" size={40} idle />
               <p className="font-sans text-sm text-ink">
                 {balanceSummary > 0 ? (
                   <>

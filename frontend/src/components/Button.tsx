@@ -17,13 +17,13 @@ interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "cla
 // spelled out in full rather than assembled from a template literal.
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    "bg-primary text-on-primary hover:opacity-90 focus-visible:outline-primary disabled:opacity-50",
+    "bg-primary text-on-primary shadow-[0_4px_0_0_rgb(var(--color-primary-edge))] hover:-translate-y-px active:translate-y-[3px] active:shadow-[0_1px_0_0_rgb(var(--color-primary-edge))] focus-visible:outline-primary disabled:translate-y-0 disabled:opacity-50 disabled:shadow-none motion-reduce:transform-none",
   secondary:
     "bg-surface-muted text-ink hover:opacity-80 focus-visible:outline-primary disabled:opacity-50",
   ghost:
     "border border-border text-ink hover:bg-surface-muted focus-visible:outline-primary disabled:opacity-50",
   danger:
-    "bg-negative text-on-negative hover:opacity-90 focus-visible:outline-negative disabled:opacity-50",
+    "bg-negative text-on-negative shadow-[0_4px_0_0_rgb(var(--color-negative-edge))] hover:-translate-y-px active:translate-y-[3px] active:shadow-[0_1px_0_0_rgb(var(--color-negative-edge))] focus-visible:outline-negative disabled:translate-y-0 disabled:opacity-50 disabled:shadow-none motion-reduce:transform-none",
 };
 
 export default function Button({
@@ -41,7 +41,7 @@ export default function Button({
     <button
       type={type}
       disabled={disabled || loading}
-      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 py-2.5 sm:min-h-0 font-sans text-sm font-semibold transition-colors active:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed ${
+      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 py-2.5 sm:min-h-0 font-sans text-sm font-semibold transition-[transform,box-shadow,background-color,opacity] motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed ${
         VARIANT_CLASSES[variant]
       } ${fullWidth ? "w-full" : ""} ${className ?? ""}`}
       {...rest}

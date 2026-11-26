@@ -17,6 +17,8 @@
   --color-negative: 190 40 40;
   --color-on-primary: 255 255 255;
   --color-on-negative: 255 255 255;
+  --color-primary-edge: 58 30 150;
+  --color-negative-edge: 120 20 20;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -35,6 +37,8 @@
     --color-negative: 250 126 118;
     --color-on-primary: 24 23 29;
     --color-on-negative: 24 23 29;
+    --color-primary-edge: 106 88 200;
+    --color-negative-edge: 170 80 74;
   }
 }
 
@@ -53,6 +57,8 @@
   --color-negative: 250 126 118;
   --color-on-primary: 24 23 29;
   --color-on-negative: 24 23 29;
+  --color-primary-edge: 106 88 200;
+  --color-negative-edge: 170 80 74;
 }
 
 @layer base {
@@ -186,6 +192,89 @@
     .dog-eye,
     .dog-ear,
     .dog-paw {
+      transition: none;
+    }
+  }
+}
+
+/* ---- 3D icons (components/Icon3D.tsx) ---- */
+@layer components {
+  .ico3d {
+    display: inline-grid;
+    place-items: center;
+    perspective: 600px;
+    flex: none;
+  }
+  .ico3d-rot {
+    transform-style: preserve-3d;
+    transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+    transition: transform 0.18s ease-out;
+  }
+  .ico3d-anim {
+    position: relative;
+    display: block;
+    transform-style: preserve-3d;
+    /* resting pose: slightly turned, so the depth shows even when nothing moves */
+    transform: rotateX(10deg) rotateY(-16deg);
+  }
+  .ico3d-layer {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  .ico3d-idle {
+    animation: ico3d-float 5s ease-in-out infinite;
+  }
+  .ico3d[data-hot] [data-icon="coin"] { animation: ico3d-spin 1.1s cubic-bezier(0.4, 0.1, 0.2, 1) infinite; }
+  .ico3d[data-hot] [data-icon="bell"] { animation: ico3d-ring 0.9s ease-in-out infinite; transform-origin: 50% 8%; }
+  .ico3d[data-hot] [data-icon="receipt"] { animation: ico3d-unroll 1.4s ease-in-out infinite; transform-origin: 50% 0; }
+  .ico3d[data-hot] [data-icon="pie"] { animation: ico3d-turn 1.6s ease-in-out infinite; }
+  .ico3d[data-hot] [data-icon="shield"] { animation: ico3d-pulse 0.9s ease-in-out infinite; }
+  .ico3d[data-hot] [data-icon="undo"] { animation: ico3d-rewind 1.2s ease-in-out infinite; }
+  .ico3d[data-hot] [data-icon="repeat"] { animation: ico3d-turn 1.6s linear infinite; }
+  .ico3d[data-hot] [data-icon="clock"] { animation: ico3d-tick 1s ease-in-out infinite; }
+
+  @keyframes ico3d-float {
+    0%, 100% { transform: translateY(0) rotateX(8deg) rotateY(-14deg); }
+    50% { transform: translateY(-6px) rotateX(-4deg) rotateY(14deg); }
+  }
+  @keyframes ico3d-spin { to { transform: rotateX(10deg) rotateY(344deg); } }
+  @keyframes ico3d-ring {
+    0%, 100% { transform: rotateX(10deg) rotateY(-16deg) rotateZ(0); }
+    20% { transform: rotateX(10deg) rotateY(-16deg) rotateZ(16deg); }
+    40% { transform: rotateX(10deg) rotateY(-16deg) rotateZ(-14deg); }
+    60% { transform: rotateX(10deg) rotateY(-16deg) rotateZ(9deg); }
+    80% { transform: rotateX(10deg) rotateY(-16deg) rotateZ(-6deg); }
+  }
+  @keyframes ico3d-unroll {
+    0%, 100% { transform: rotateX(10deg) rotateY(-16deg) scaleY(1); }
+    50% { transform: rotateX(-12deg) rotateY(-16deg) scaleY(1.08); }
+  }
+  @keyframes ico3d-turn {
+    0%, 100% { transform: rotateX(10deg) rotateY(-16deg) rotateZ(0); }
+    50% { transform: rotateX(10deg) rotateY(-16deg) rotateZ(120deg); }
+  }
+  @keyframes ico3d-pulse {
+    0%, 100% { transform: rotateX(10deg) rotateY(-16deg) scale(1); }
+    50% { transform: rotateX(10deg) rotateY(8deg) scale(1.14); }
+  }
+  @keyframes ico3d-rewind {
+    0%, 100% { transform: rotateX(10deg) rotateY(-16deg) rotateZ(0); }
+    50% { transform: rotateX(10deg) rotateY(-16deg) rotateZ(-70deg); }
+  }
+  @keyframes ico3d-tick {
+    0%, 100% { transform: rotateX(10deg) rotateY(-16deg) rotateZ(0); }
+    50% { transform: rotateX(10deg) rotateY(-16deg) rotateZ(14deg) scale(1.08); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ico3d-anim,
+    .ico3d[data-hot] [data-icon] {
+      animation: none !important;
+    }
+    .ico3d-rot {
       transition: none;
     }
   }

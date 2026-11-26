@@ -7,6 +7,7 @@ import Card from "@/components/Card";
 import Field from "@/components/Field";
 import PageShell from "@/components/PageShell";
 import EmptyState from "@/components/EmptyState";
+import Icon3D from "@/components/Icon3D";
 import ErrorBanner from "@/components/ErrorBanner";
 import Button from "@/components/Button";
 import { CardListSkeleton } from "@/components/Skeleton";
@@ -134,22 +135,7 @@ export default function HomePage() {
         <EmptyState
           title="No groups yet"
           hint="Create a group above to start splitting expenses with friends."
-          icon={
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={1.5}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="h-10 w-10"
-              aria-hidden="true"
-            >
-              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-              <circle cx="9" cy="7" r="4" />
-              <path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
-            </svg>
-          }
+          icon={<Icon3D name="coin" size={64} idle />}
         />
       ) : (
         <ul className="space-y-3">

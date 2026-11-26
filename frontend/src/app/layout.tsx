@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
+import { Icon3DDefs } from "@/components/Icon3D";
 
 // Inter, self-hosted from the @fontsource-variable/inter package rather than next/font/google,
 // so building the app never depends on reaching Google's servers (Docker and CI builds broke
@@ -34,6 +35,7 @@ export default function RootLayout({
               "try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark'){document.documentElement.setAttribute('data-theme',t);}}catch(e){}",
           }}
         />
+        <Icon3DDefs />
         <a
           href="#main"
           className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-full focus:bg-primary focus:px-4 focus:py-2 focus:font-sans focus:text-sm focus:font-semibold focus:text-on-primary"

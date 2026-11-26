@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import ThemeToggle from "@/components/ThemeToggle";
+import Icon3D from "@/components/Icon3D";
 import { Skeleton } from "@/components/Skeleton";
 import AccountMenu from "@/components/AccountMenu";
 import {
@@ -137,19 +138,7 @@ export default function NavBar() {
               aria-controls="notifications-panel"
               className="relative flex h-9 w-9 items-center justify-center rounded-full text-ink transition-colors hover:bg-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={1.75}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className="h-5 w-5"
-                aria-hidden="true"
-              >
-                <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
-                <path d="M13.73 21a2 2 0 0 1-3.46 0" />
-              </svg>
+              <Icon3D name="bell" size={26} />
               {unreadCount > 0 && (
                 <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-negative px-1 font-sans text-[11px] font-bold leading-none text-on-negative">
                   {unreadCount > 99 ? "99+" : unreadCount}

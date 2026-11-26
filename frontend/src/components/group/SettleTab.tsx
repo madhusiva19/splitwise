@@ -4,6 +4,7 @@ import { useState } from "react";
 import Card from "@/components/Card";
 import Money from "@/components/Money";
 import EmptyState from "@/components/EmptyState";
+import Icon3D from "@/components/Icon3D";
 import ErrorBanner from "@/components/ErrorBanner";
 import { CardListSkeleton } from "@/components/Skeleton";
 import { recordSettlement, remindSettlement, SettlementSuggestion } from "@/lib/expenses";
@@ -61,20 +62,7 @@ export default function SettleTab({ groupId, settlements, currentUserId, onSettl
         <EmptyState
           title="All settled up"
           hint="No payments are needed right now."
-          icon={
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={1.5}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="h-10 w-10"
-              aria-hidden="true"
-            >
-              <path d="M20 6 9 17l-5-5" />
-            </svg>
-          }
+          icon={<Icon3D name="pie" size={64} idle />}
         />
       ) : (
         <ul className="space-y-3">

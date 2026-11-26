@@ -7,6 +7,7 @@ import PageShell from "@/components/PageShell";
 import ErrorBanner from "@/components/ErrorBanner";
 import { Skeleton, CardListSkeleton } from "@/components/Skeleton";
 import ActivityFeed from "@/components/ActivityFeed";
+import Icon3D, { Icon3DName } from "@/components/Icon3D";
 import GroupHeader from "@/components/group/GroupHeader";
 import ExpensesTab from "@/components/group/ExpensesTab";
 import BalancesTab from "@/components/group/BalancesTab";
@@ -32,6 +33,14 @@ import {
   RecurringExpenseResponse,
 } from "@/lib/recurringExpenses";
 import { getGroupActivity, ActivityItem } from "@/lib/activity";
+
+const TAB_ICONS: Record<string, Icon3DName> = {
+  expenses: "receipt",
+  balances: "pie",
+  settle: "coin",
+  recurring: "repeat",
+  activity: "clock",
+};
 
 type Tab = "expenses" | "balances" | "settle" | "recurring" | "activity";
 
@@ -176,11 +185,12 @@ export default function GroupDetailPage() {
               key={t}
               type="button"
               onClick={() => setTab(t)}
-              className={`rounded-full px-3.5 py-1.5 font-semibold transition-colors focus-visible:relative focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+              className={`inline-flex items-center gap-1.5 rounded-full py-1.5 pl-2.5 pr-3.5 font-semibold transition-colors focus-visible:relative focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
                 tab === t ? "bg-primary text-on-primary" : "text-ink-muted hover:text-ink"
               }`}
               aria-current={tab === t ? "page" : undefined}
             >
+              <Icon3D name={TAB_ICONS[t]} size={20} />
               {t === "expenses"
                 ? "Expenses"
                 : t === "balances"

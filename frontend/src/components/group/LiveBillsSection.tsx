@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import Card from "@/components/Card";
 import Button from "@/components/Button";
 import ErrorBanner from "@/components/ErrorBanner";
+import Icon3D from "@/components/Icon3D";
 import { useCurrency } from "@/lib/currency";
 import { BillResponse, createBill, listOpenBills } from "@/lib/bills";
 
@@ -84,7 +85,8 @@ export default function LiveBillsSection({ groupId }: LiveBillsSectionProps) {
                 href={`/groups/${groupId}/bills/${bill.id}`}
                 className="flex items-center justify-between gap-3 rounded-2xl border border-primary/30 bg-primary-soft px-4 py-3 font-sans text-sm transition-opacity hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
-                <span className="min-w-0">
+                <Icon3D name="receipt" size={34} />
+                <span className="min-w-0 flex-1">
                   <span className="block truncate font-semibold text-ink">{bill.title}</span>
                   <span className="block text-xs text-ink-muted">
                     Live bill from {bill.createdByName} · {bill.unclaimedItemCount} of {bill.items.length} items
