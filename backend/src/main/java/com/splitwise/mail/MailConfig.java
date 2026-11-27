@@ -39,6 +39,18 @@ public class MailConfig {
                     log.warn("[email not sent: MAIL_HOST unset] To: {} | Subject: {}\n{}", to, subject, text);
         }
 
+        // Catch the classic Gmail mistakes at startup instead of at the first failed sign-up.
+        if (smtpAuth && (username == null || username.isBlank() || password == null || password.isBlank())) {
+            log.error("Email: MAIL_SMTP_AUTH is on but MAIL_USERNAME or MAIL_PASSWORD is empty, so every send will fail.");
+        } else if (smtpAuth && host.toLowerCase(java.util.Locale.ROOT).contains("gmail") && !username.contains("@")) {
+            log.error("Email: MAIL_USERNAME '{}' is not a full email address; Gmail needs e.g. name@gmail.com. "
+                    + "Every send will fail until this is fixed.", username);
+        }
+        if (fromAddress == null || !fromAddress.contains("@")) {
+            log.error("Email: the sender address '{}' is not a valid email address (set MAIL_FROM or a full MAIL_USERNAME).",
+                    fromAddress);
+        }
+
         JavaMailSenderImpl mailer = new JavaMailSenderImpl();
         mailer.setHost(host.trim());
         mailer.setPort(port);

@@ -589,6 +589,64 @@ class ExpenseServiceTest {
         assertThat(carolBalance.netBalance()).isEqualByComparingTo("-30.00");
     }
 
+    // ---- Recording a settlement: capped at what is actually owed ----
+
+    // Alice paid 90 split three ways: Bob and Carol each owe her 30.
+    private void aliceFrontedNinety() {
+        Expense expense = Expense.builder()
+                .id("exp-1").group(group).paidBy(alice).amount(new BigDecimal("90.00"))
+                .description("Dinner").splitType(SplitType.EQUAL).category(ExpenseCategory.FOOD)
+                .build();
+        when(expenseRepository.findByGroupId(GROUP_ID)).thenReturn(List.of(expense));
+        when(expenseShareRepository.findByExpense_Group_Id(GROUP_ID)).thenReturn(List.of(
+                ExpenseShare.builder().expense(expense).user(alice).shareAmount(new BigDecimal("30.00")).build(),
+                ExpenseShare.builder().expense(expense).user(bob).shareAmount(new BigDecimal("30.00")).build(),
+                ExpenseShare.builder().expense(expense).user(carol).shareAmount(new BigDecimal("30.00")).build()));
+        when(settlementRepository.findByGroupId(GROUP_ID)).thenReturn(List.of());
+    }
+
+    @Test
+    void recordSettlement_allowsPayingUpToWhatIsOwed() {
+        aliceFrontedNinety();
+
+        expenseService.recordSettlement(GROUP_ID, "bob",
+                new com.splitwise.dto.ExpenseDtos.RecordSettlementRequest("alice", new BigDecimal("30.00")));
+
+        org.mockito.Mockito.verify(settlementRepository).save(any(Settlement.class));
+    }
+
+    @Test
+    void recordSettlement_rejectsMoreThanThePayerOwes() {
+        aliceFrontedNinety();
+
+        assertThatThrownBy(() -> expenseService.recordSettlement(GROUP_ID, "bob",
+                new com.splitwise.dto.ExpenseDtos.RecordSettlementRequest("alice", new BigDecimal("30.01"))))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("30.00");
+        org.mockito.Mockito.verify(settlementRepository, org.mockito.Mockito.never()).save(any(Settlement.class));
+    }
+
+    @Test
+    void recordSettlement_rejectsPayingSomeoneWhoIsNotOwed() {
+        aliceFrontedNinety();
+
+        // Carol owes money too, so Bob paying her makes no sense.
+        assertThatThrownBy(() -> expenseService.recordSettlement(GROUP_ID, "bob",
+                new com.splitwise.dto.ExpenseDtos.RecordSettlementRequest("carol", new BigDecimal("5.00"))))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("isn't owed");
+    }
+
+    @Test
+    void recordSettlement_rejectsWhenThePayerOwesNothing() {
+        aliceFrontedNinety();
+
+        assertThatThrownBy(() -> expenseService.recordSettlement(GROUP_ID, "alice",
+                new com.splitwise.dto.ExpenseDtos.RecordSettlementRequest("bob", new BigDecimal("5.00"))))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("don't owe");
+    }
+
     // ---- Settlement suggestions (debt simplification) ----
 
     @Test

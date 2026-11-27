@@ -552,6 +552,26 @@ public class ExpenseService {
             throw new BadRequestException("You can't record a settlement paying yourself");
         }
 
+        // A payment can't be more than the payer owes, nor more than the receiver is owed.
+        // (Disputed shares are left out of the balances, so they can't be paid until resolved.)
+        Map<String, BigDecimal> netByUser = computeBalances(groupId, members).stream()
+                .collect(Collectors.toMap(BalanceResponse::userId, BalanceResponse::netBalance));
+        BigDecimal payerOwes = netByUser.getOrDefault(fromUserId, BigDecimal.ZERO).negate();
+        BigDecimal receiverIsOwed = netByUser.getOrDefault(req.toUserId(), BigDecimal.ZERO);
+        String symbol = group.getCurrency() != null ? group.getCurrency().getSymbol() : "";
+        if (payerOwes.signum() <= 0) {
+            throw new BadRequestException("You don't owe anything in this group right now");
+        }
+        if (receiverIsOwed.signum() <= 0) {
+            throw new BadRequestException("That member isn't owed anything right now");
+        }
+        BigDecimal limit = payerOwes.min(receiverIsOwed);
+        if (req.amount().compareTo(limit) > 0) {
+            throw new BadRequestException(String.format(
+                    "That's more than can be paid here. The most you can record to this member is %s%s",
+                    symbol, limit.setScale(2, java.math.RoundingMode.HALF_UP).toPlainString()));
+        }
+
         Map<String, User> memberUsersById = members.stream()
                 .collect(Collectors.toMap(m -> m.getUser().getId(), GroupMember::getUser));
 
