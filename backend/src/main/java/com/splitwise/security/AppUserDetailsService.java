@@ -26,8 +26,14 @@ public class AppUserDetailsService implements UserDetailsService {
      * variant to rehydrate the authenticated principal on every request.
      */
     public UserDetails loadUserById(String userId) throws UsernameNotFoundException {
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new UsernameNotFoundException("No user with id: " + userId));
+        // A few seconds of memory saves a database round trip on nearly every request; changes
+        // to the user evict it (see AuthenticatedUserCache).
+        User user = AuthenticatedUserCache.get(userId).orElseGet(() -> {
+            User loaded = userRepository.findById(userId)
+                    .orElseThrow(() -> new UsernameNotFoundException("No user with id: " + userId));
+            AuthenticatedUserCache.put(loaded);
+            return loaded;
+        });
         return new AppUserDetails(user);
     }
 }

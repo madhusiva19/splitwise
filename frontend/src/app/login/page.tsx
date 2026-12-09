@@ -7,6 +7,7 @@ import AuthCard from "@/components/AuthCard";
 import Field from "@/components/Field";
 import ErrorBanner from "@/components/ErrorBanner";
 import Button from "@/components/Button";
+import { postAuthPath } from "@/lib/invite";
 import { apiFetch, ApiError } from "@/lib/api";
 import { clearLegacyAuthStorage, AuthResponse } from "@/lib/auth";
 import { resendCode, savePending } from "@/lib/verification";
@@ -39,7 +40,7 @@ export default function LoginPage() {
         body: JSON.stringify({ email, password }),
       });
       clearLegacyAuthStorage();
-      router.push("/");
+      router.push(postAuthPath());
     } catch (err) {
       // Right password, but the sign-up code was never entered: send a fresh code and go to
       // the code page.

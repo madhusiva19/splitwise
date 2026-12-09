@@ -65,6 +65,8 @@ public class SecurityConfig {
             .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/api/auth/**").permitAll()
+                // Invite-link preview for visitors who haven't signed up yet (accepting still needs login).
+                .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/invites/*").permitAll()
                 // Health checks from the host / container runtime. Only UP/DOWN is exposed.
                 .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                 .anyRequest().authenticated()

@@ -7,6 +7,7 @@ import AuthCard from "@/components/AuthCard";
 import Field from "@/components/Field";
 import ErrorBanner from "@/components/ErrorBanner";
 import Button from "@/components/Button";
+import { postAuthPath } from "@/lib/invite";
 import {
   PendingVerification,
   clearPending,
@@ -68,7 +69,7 @@ export default function VerifyEmailPage() {
     try {
       await verifyCode(email, code);
       clearPending();
-      router.push("/");
+      router.push(postAuthPath());
     } catch (err) {
       setError(err instanceof Error ? err.message : "That code didn't work");
       setVerifying(false);

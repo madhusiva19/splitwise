@@ -1,7 +1,19 @@
 # Splitwise — Roadmap & Backlog
 
-_Updated 2026-10-29 from a review of the code in the working tree, including uncommitted
-work on `dev`. Supersedes the 2026-09-05 version, which listed most of the build order as not started._
+_Status refreshed 2026-12-09 from the git log and working tree on `feature/phase1-pending-work`.
+Sections dated earlier are kept as history; where they disagree with "Status (2026-12-09)", that section wins._
+
+## Status (2026-12-09)
+
+**All planned features are built.** Build Order 1-12 and Planned features 1-6 are done; only live FX (13) is open.
+Latest commits (2026-11-20 to 2026-11-27): live table bills (V9), weighted splits (V10), confirm/dispute (V11),
+soft delete + edit history (V12), `DebtDiagram`, accessibility pass, `AuthDog` and 3D icons on auth screens,
+more specific exception handling, and migration `V13` (drops stale enum checks).
+
+- **Schema**: Flyway V1-V13. **Tests**: about 198 backend `@Test`s across 19 classes, about 53 frontend Vitest tests across 7 files (counted, not re-run today).
+- **In progress (uncommitted)**: a 15-second in-memory cache of the logged-in user (`AuthenticatedUserCache`, `AppUserDetailsService`, `User` evicts on update/remove after commit) plus Hibernate batch settings (`default_batch_fetch_size`, JDBC batching) in `application.yml`. Aim: fewer round trips to the remote Neon database. Needs tests (cache expiry and eviction on password reset or log-out-everywhere) and a run of the full suite before commit. Multi-instance caveat: another instance's change is seen only after the TTL.
+- **Manual testing still owed**: two-browser run of live table bills; screen-reader and phone check of the accessibility pass.
+- **Next**: finish and commit the cache work, then deploy (Render + Neon), then frontend component tests, then visual redesign. FX conversion stays parked.
 
 ## Current State
 
@@ -16,7 +28,7 @@ work on `dev`. Supersedes the 2026-09-05 version, which listed most of the build
 - **Settle-up digest**: a daily cron (`SETTLE_UP_DIGEST_CRON`) nudges debtors in groups idle for `SETTLE_UP_DIGEST_STALE_AFTER_DAYS`, at most once per idle period
 - **Notifications**: REST list, unread count and mark-read, plus SSE push (`GET /notifications/stream`)
 - **Activity feed** per group, and user search for invites
-- **Schema**: Flyway migrations V1–V4, Hibernate `ddl-auto: validate`
+- **Schema**: Flyway migrations (V1–V13 as of 2026-12-09), Hibernate `ddl-auto: validate`
 - **Tests**: 71 tests, none needing a database: `ExpenseService` (20), `CookieAuthWebTest` (13, a `@WebMvcTest` slice for cookies and CSRF), `RecurringExpenseService` (12), `ExpenseReceiptService` (11), `RateLimitFilter` (11), `SettleUpDigestService` (4)
 
 ### Frontend (Next.js)
@@ -64,7 +76,7 @@ work on `dev`. Supersedes the 2026-09-05 version, which listed most of the build
 7. [x] **Multi-currency support**: per-group currency; `Money.tsx` uses it
 8. [x] **Itemized expense entry**
 9. [x] **Expense receipts**: upload, view, replace, delete
-10. [x] **Spending trend insights**: `/spending-trend` endpoint and `SpendingTrendInsights` on the Expenses tab. Not yet committed: the component is still an untracked file.
+10. [x] **Spending trend insights**: `/spending-trend` endpoint and `SpendingTrendInsights` on the Expenses tab
 11. [x] **Export group summary as PDF**: `GET /groups/{id}/summary.pdf?tz=…` (OpenPDF, embedded Noto fonts with Sinhala and Tamil fallback), "Export PDF summary" on the Balances tab
 12. [x] **Re-evaluate token storage**: moved to httpOnly cookies behind a same-origin `/api` proxy, with double-submit CSRF
 13. [ ] **Live FX conversion**: not started, depends on mixed-currency groups

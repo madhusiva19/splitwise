@@ -45,4 +45,12 @@ public class User {
     public void prePersist() {
         this.createdAt = Instant.now();
     }
+
+    // The request-level cache of logged-in users (see AuthenticatedUserCache) must never outlive
+    // a change to the row, e.g. a password reset that revokes sessions.
+    @PostUpdate
+    @PostRemove
+    void forgetCachedPrincipal() {
+        com.splitwise.security.AuthenticatedUserCache.evictAfterCommit(id);
+    }
 }

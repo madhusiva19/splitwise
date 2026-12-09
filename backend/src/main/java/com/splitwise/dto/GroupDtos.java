@@ -62,4 +62,17 @@ public class GroupDtos {
             Currency currency,
             String currencySymbol
     ) {}
+
+    /** The shareable join link for a group. {@code token} goes in the URL: /join/{token}. */
+    public record InviteLinkResponse(String token, Instant expiresAt) {}
+
+    /** What anyone holding the link may see before signing in. */
+    public record InvitePreviewResponse(
+            String groupName,
+            String invitedByName,
+            int memberCount,
+            boolean alreadyMember
+    ) {}
+
+    public record JoinGroupResponse(String groupId, String groupName, boolean alreadyMember) {}
 }

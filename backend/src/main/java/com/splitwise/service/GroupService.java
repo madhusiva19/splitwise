@@ -14,6 +14,7 @@ import com.splitwise.exception.ResourceNotFoundException;
 import com.splitwise.repository.ExpenseReceiptRepository;
 import com.splitwise.repository.ExpenseHistoryRepository;
 import com.splitwise.repository.ExpenseRepository;
+import com.splitwise.repository.GroupInviteRepository;
 import com.splitwise.repository.GroupMemberRepository;
 import com.splitwise.repository.GroupRepository;
 import com.splitwise.repository.NotificationRepository;
@@ -51,6 +52,7 @@ public class GroupService {
     private final ExpenseReceiptRepository expenseReceiptRepository;
     private final TableBillRepository tableBillRepository;
     private final ExpenseHistoryRepository expenseHistoryRepository;
+    private final GroupInviteRepository groupInviteRepository;
 
     @Transactional
     public GroupResponse createGroup(String creatorUserId, CreateGroupRequest req) {
@@ -189,6 +191,7 @@ public class GroupService {
         expenseRepository.deleteAll(groupExpenses);
         settlementRepository.deleteAll(settlementRepository.findByGroupId(groupId));
         notificationRepository.deleteAll(notificationRepository.findByGroupId(groupId));
+        groupInviteRepository.deleteAll(groupInviteRepository.findByGroupId(groupId));
         groupMemberRepository.deleteAll(groupMemberRepository.findByGroupId(groupId));
         groupRepository.delete(group);
     }

@@ -20,6 +20,14 @@ spring:
     properties:
       hibernate:
         format_sql: true
+        # Every round trip to a remote database costs ~200 ms, so loops that touch one row at a
+        # time are what make pages slow. These make Hibernate fetch lazy relations in groups of
+        # up to 32 (one IN query instead of one per row) and send inserts/updates in batches.
+        default_batch_fetch_size: 32
+        jdbc:
+          batch_size: 25
+        order_inserts: true
+        order_updates: true
 
   flyway:
     enabled: true

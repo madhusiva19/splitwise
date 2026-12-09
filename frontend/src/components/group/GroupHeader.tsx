@@ -6,6 +6,7 @@ import Card from "@/components/Card";
 import ErrorBanner from "@/components/ErrorBanner";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import AddMemberForm from "@/components/AddMemberForm";
+import InviteLinkCard from "@/components/InviteLinkCard";
 import Avatar from "@/components/Avatar";
 import SplitWeightsEditor from "@/components/group/SplitWeightsEditor";
 import { GroupResponse, deleteGroup, leaveGroup } from "@/lib/groups";
@@ -23,6 +24,7 @@ export default function GroupHeader({ groupId, group, currentUserId, onGroupUpda
 
   const [showMemberForm, setShowMemberForm] = useState(false);
   const [showWeights, setShowWeights] = useState(false);
+  const [showInvite, setShowInvite] = useState(false);
   const [deletingGroup, setDeletingGroup] = useState(false);
   const [deleteGroupError, setDeleteGroupError] = useState<string | null>(null);
   const [showDeleteGroupDialog, setShowDeleteGroupDialog] = useState(false);
@@ -102,6 +104,13 @@ export default function GroupHeader({ groupId, group, currentUserId, onGroupUpda
           >
             {showMemberForm ? "Cancel" : "+ Add member"}
           </button>
+          <button
+            type="button"
+            onClick={() => setShowInvite((s) => !s)}
+            className="rounded-full font-sans text-sm font-semibold text-primary transition-colors hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            {showInvite ? "Hide invite" : "Invite link / QR"}
+          </button>
           {group.createdByUserId === currentUserId && group.members.length > 1 && (
             <button
               type="button"
@@ -113,6 +122,12 @@ export default function GroupHeader({ groupId, group, currentUserId, onGroupUpda
           )}
         </div>
       </header>
+
+      {showInvite && (
+        <Card className="mb-6">
+          <InviteLinkCard groupId={groupId} groupName={group.name} onClose={() => setShowInvite(false)} />
+        </Card>
+      )}
 
       {showMemberForm && (
         <Card className="mb-6">
