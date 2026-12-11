@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
+import { Capacitor } from "@capacitor/core";
+import { Share } from "@capacitor/share";
 import Button from "@/components/Button";
 import ErrorBanner from "@/components/ErrorBanner";
 import { getInviteLink, joinUrl, resetInviteLink } from "@/lib/invite";
@@ -56,14 +58,18 @@ export default function InviteLinkCard({ groupId, groupName, onClose }: InviteLi
 
   async function share() {
     if (!url) return;
+    const message = { title: `Join ${groupName}`, text: `Join "${groupName}" to split expenses:`, url };
     try {
-      await navigator.share({ title: `Join ${groupName}`, text: `Join "${groupName}" to split expenses:`, url });
+      // The Android app's WebView has no navigator.share, so it uses the native share sheet.
+      if (Capacitor.isNativePlatform()) await Share.share(message);
+      else await navigator.share(message);
     } catch {
       // closed the share sheet
     }
   }
 
-  const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
+  const canShare =
+    typeof navigator !== "undefined" && (Capacitor.isNativePlatform() || typeof navigator.share === "function");
 
   return (
     <div className="space-y-4">
