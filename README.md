@@ -354,3 +354,16 @@ To change the schema, add the next numbered file, e.g. `V8__add_expense_notes.sq
 ## Project status and roadmap
 
 The core flows are complete. See [ROADMAP.md](ROADMAP.md) for what's done, known gaps, and what's next.
+
+## Android app (Capacitor)
+
+`frontend/android/` is a native Android shell around the web app (it loads the site in a WebView,
+so all screens, login cookies and the `/api` proxy work unchanged).
+
+1. Install [Android Studio](https://developer.android.com/studio) (it brings the Android SDK).
+2. Start the stack (backend + `npm run dev` in `frontend/`).
+   For local testing over plain http, start the backend with `AUTH_COOKIE_SECURE=false`; otherwise the WebView drops the login cookies and you can't stay signed in. (Not needed once the site is on https.)
+3. `cd frontend && npm run android:sync && npm run android:open`, then press Run in Android Studio.
+   - Emulator: works as is (`http://10.0.2.2:3000` reaches this computer).
+   - Real phone on the same Wi-Fi: set `CAPACITOR_SERVER_URL=http://<this PC's LAN IP>:3000` before `android:sync`.
+   - Released app: set `CAPACITOR_SERVER_URL` to the deployed https site, then sync and build a signed APK/AAB.
