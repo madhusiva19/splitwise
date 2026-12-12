@@ -14,6 +14,7 @@ import BalancesTab from "@/components/group/BalancesTab";
 import SettleTab from "@/components/group/SettleTab";
 import RecurringTab from "@/components/group/RecurringTab";
 import ShoppingTab from "@/components/group/ShoppingTab";
+import ChoresTab from "@/components/group/ChoresTab";
 import { groupFeatures } from "@/lib/groupTypes";
 import { getGroup, GroupResponse } from "@/lib/groups";
 import { getCurrentUser } from "@/lib/auth";
@@ -42,10 +43,11 @@ const TAB_ICONS: Record<string, Icon3DName> = {
   settle: "coin",
   recurring: "repeat",
   shopping: "receipt",
+  chores: "shield",
   activity: "clock",
 };
 
-type Tab = "expenses" | "balances" | "settle" | "recurring" | "shopping" | "activity";
+type Tab = "expenses" | "balances" | "settle" | "recurring" | "chores" | "shopping" | "activity";
 
 export default function GroupDetailPage() {
   const router = useRouter();
@@ -185,7 +187,7 @@ export default function GroupDetailPage() {
 
       <nav className="-mx-4 mb-6 overflow-x-auto px-4">
         <div className="inline-flex gap-1 whitespace-nowrap rounded-full border border-border bg-surface-muted p-1 font-sans text-sm">
-          {(["expenses", "balances", "settle", "recurring", ...(groupFeatures(group.groupType).shopping ? ["shopping"] : []), "activity"] as Tab[]).map((t) => (
+          {(["expenses", "balances", "settle", "recurring", ...(groupFeatures(group.groupType).chores ? ["chores"] : []), ...(groupFeatures(group.groupType).shopping ? ["shopping"] : []), "activity"] as Tab[]).map((t) => (
             <button
               key={t}
               type="button"
@@ -204,6 +206,8 @@ export default function GroupDetailPage() {
                 ? "Settle up"
                 : t === "recurring"
                 ? "Recurring"
+                : t === "chores"
+                ? "Chores"
                 : t === "shopping"
                 ? "Shopping"
                 : "Activity"}
@@ -257,6 +261,10 @@ export default function GroupDetailPage() {
           onCreated={handleRecurringExpenseCreated}
           onDeactivated={handleRecurringExpenseDeactivated}
         />
+      )}
+
+      {tab === "chores" && groupFeatures(group.groupType).chores && (
+        <ChoresTab groupId={groupId} members={group.members} currentUserId={currentUserId} />
       )}
 
       {tab === "shopping" && groupFeatures(group.groupType).shopping && (
