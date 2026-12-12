@@ -16,6 +16,7 @@ Taken from a local build with sample data.
 <p>
   <img src="docs/screenshots/home-mobile.png" alt="Home: overall balance and your groups" width="260">
   <img src="docs/screenshots/overview-mobile.png" alt="Group overview: balance and what needs attention" width="260">
+  <img src="docs/screenshots/balances-mobile.png" alt="Balances: who pays whom, simplified to the fewest payments" width="260">
 </p>
 
 <img src="docs/screenshots/home-desktop-dark.png" alt="Home on a wide screen, dark mode" width="640">
