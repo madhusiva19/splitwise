@@ -88,7 +88,7 @@ splitwise-app/
 ├── backend/                     Spring Boot API
 │   └── src/main/java/com/splitwise/
 │       ├── config/              SecurityConfig (filter chain, CORS, JSON 401/403)
-│       ├── controller/          REST controllers (auth, groups, expenses, recurring, activity, notifications, users)
+│       ├── controller/          REST controllers (auth, groups, invites, expenses, recurring, chores, shopping, activity, notifications, users)
 │       ├── dto/                 Request/response records, grouped per area (*Dtos.java)
 │       ├── entity/              JPA entities and enums
 │       ├── exception/           Typed exceptions + GlobalExceptionHandler
@@ -99,16 +99,16 @@ splitwise-app/
 │       └── util/                ValidationUtil (group membership check)
 │   └── src/main/resources/
 │       ├── application.yml
-│       └── db/migration/        Flyway migrations V1..V4
+│       └── db/migration/        Flyway migrations V1..V18
 └── frontend/                    Next.js app
     └── src/
-        ├── app/                 Routes: / (groups dashboard), /login, /signup, /groups/[groupId]
+        ├── app/                 Routes: / (home), /login, /signup, /join/[token], /account, /groups/[groupId]
         ├── components/          Shared UI kit and forms (Card, Button, Field, NavBar, AddExpenseForm, ...)
-        │   └── group/           Group page tabs: Expenses, Balances, Settle, Recurring (+ header, expense item, receipts)
+        │   └── group/           Group page tabs: Overview, Expenses, Balances, Settle, Recurring, Chores, Shopping (+ header, expense item, receipts)
         └── lib/                 API client and per-area modules (api, auth, expenses, groups, notifications, csv, ...)
 ```
 
-The group page (`app/groups/[groupId]/page.tsx`) has five tabs: Expenses, Balances, Settle, Recurring and Activity. Each tab lives in its own component under `components/group/`, except Activity, which uses `components/ActivityFeed.tsx`.
+The group page (`app/groups/[groupId]/page.tsx`) opens on Overview and has these tabs: Expenses, Balances, Settle, Recurring and Activity for every group, plus Chores (Household) and Shopping (Household and Travel). Each tab lives in its own component under `components/group/`, except Activity, which uses `components/ActivityFeed.tsx`.
 
 **How auth works**
 - **Same origin.** The browser only talks to the Next.js app. `next.config.mjs` proxies `/api/*` to the backend (`BACKEND_URL`), so the auth cookies are first-party.
@@ -313,7 +313,7 @@ Frontend tests use Vitest in plain Node (no browser, no running backend). They c
 - `src/lib/api.ts`: cookies, the CSRF header, error handling, and refresh-on-401-then-retry, including one shared refresh and the multi-tab race
 - `src/lib/auth.ts`: `getCurrentUser`, logout, and clearing the old `localStorage` tokens
 
-Test files live next to the module they test as `*.test.ts`. There are no component tests yet.
+Test files live next to the module they test as `*.test.ts`. There are no component tests yet. At the time of writing there are about 230 backend and 84 frontend tests, including a worked six-person trip example (`ExpenseServiceTripExampleTest`).
 
 ## API overview
 
