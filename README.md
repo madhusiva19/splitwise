@@ -35,8 +35,18 @@ Taken from a local build with sample data.
 - Change password while signed in (Account page, `POST /api/users/me/password`): needs the current password (wrong guesses count towards the sign-in lock), signs out every other device, keeps this one signed in, and sends a "password changed" email
 - A daily job removes expired refresh tokens (revoked ones are kept until they expire, so a late replay is still detected)
 
+**Groups and invitations**
+- Three group types, chosen when the group is created: Friends, Household and Travel. The type decides which tabs the group shows.
+- Join by link or QR code: the creator shares a link (`/join/<token>`, random token, valid 7 days, can be reset). Someone who isn't signed up yet signs up first, and the invitation waits for them. They then accept it and land in the group. Invitations also show up in the notification bell.
+- Home page: an overall "you owe / you are owed" card per currency (currencies are never added together), and a card per group with your balance, member avatars and a colour for the group type.
+
+**Shared living**
+- Group overview (the default tab): your balance, what needs your attention (expenses to confirm, disputed shares, overdue chores, items to buy), spending this month, and recent activity.
+- Shopping list (Household and Travel groups): add items, assign them, tick them off, and turn a bought item into an expense.
+- Chores (Household groups): one-off, daily or weekly chores, assigned to a person or rotating between members in join order. Completing a repeating chore moves it to its next due date.
+
 **Groups**
-- Create a group with a currency, list your groups, and view one group
+- Create a group with a currency and a type, list your groups, and view one group
 - Add members by searching users by name or email
 - Leave a group. The creator can't leave, and nobody can leave with a non-zero balance.
 - Delete a group (creator only). This removes its expenses, settlements, recurring templates and notifications.
