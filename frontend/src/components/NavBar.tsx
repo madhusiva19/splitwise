@@ -7,6 +7,7 @@ import ThemeToggle from "@/components/ThemeToggle";
 import Icon3D from "@/components/Icon3D";
 import { Skeleton } from "@/components/Skeleton";
 import AccountMenu from "@/components/AccountMenu";
+import { joinPath } from "@/lib/invite";
 import {
   listNotifications,
   getUnreadCount,
@@ -103,7 +104,8 @@ export default function NavBar() {
       markAsRead(n.id).catch(() => {});
     }
     setOpen(false);
-    if (n.groupId) router.push(`/groups/${n.groupId}`);
+    if (n.type === "GROUP_INVITE" && n.inviteToken) router.push(joinPath(n.inviteToken));
+    else if (n.groupId) router.push(`/groups/${n.groupId}`);
   }
 
   async function handleMarkAllAsRead() {

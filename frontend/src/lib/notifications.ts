@@ -2,6 +2,7 @@ import { apiFetch } from "./api";
 import { subscribeToSse } from "./sse";
 
 export type NotificationType =
+  | "GROUP_INVITE"
   | "ADDED_TO_GROUP"
   | "EXPENSE_ADDED"
   | "SETTLEMENT_RECORDED"
@@ -18,6 +19,8 @@ export interface NotificationResponse {
   type: NotificationType;
   message: string;
   groupId: string | null;
+  // Only on GROUP_INVITE: the invite link's token, which opens /join/{token}.
+  inviteToken?: string | null;
   read: boolean;
   createdAt: string;
 }
