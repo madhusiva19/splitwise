@@ -279,3 +279,31 @@
     }
   }
 }
+
+/* ---- Phones ------------------------------------------------------------------------------ */
+
+/* iPhones zoom the page when a field under 16px is focused, and don't zoom back out. */
+@media (max-width: 639px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+/* Fingers need about 44px; small fields get taller on touch screens only. */
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select {
+    min-height: 2.75rem;
+  }
+  /* Text-only buttons keep their look but get a larger invisible hit area. */
+  .touch-target {
+    position: relative;
+  }
+  .touch-target::after {
+    content: "";
+    position: absolute;
+    inset: -12px -8px;
+  }
+}

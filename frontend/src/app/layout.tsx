@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 import { Icon3DDefs } from "@/components/Icon3D";
@@ -17,6 +17,16 @@ const inter = localFont({
 export const metadata: Metadata = {
   title: "Splitwise",
   description: "Group expense splitting, kept simple.",
+};
+
+// Colours the phone's browser bar to match the app.
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f4f2fa" },
+    { media: "(prefers-color-scheme: dark)", color: "#18171d" },
+  ],
 };
 
 export default function RootLayout({
