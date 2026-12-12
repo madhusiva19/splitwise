@@ -11,5 +11,6 @@ public enum NotificationType {
     SETTLE_UP_NUDGE,
     BILL_STARTED,
     EXPENSE_DISPUTED,
-    GROUP_INVITE
+    GROUP_INVITE,
+    SHOPPING_ASSIGNED
 }
