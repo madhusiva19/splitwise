@@ -16,6 +16,17 @@ import { createGroup, listGroups, GroupSummaryResponse } from "@/lib/groups";
 import SegmentedControl from "@/components/SegmentedControl";
 import { GROUP_TYPES, GroupType, groupTypeHint, groupTypeLabel } from "@/lib/groupTypes";
 import { getCurrentUser } from "@/lib/auth";
+import Avatar from "@/components/Avatar";
+import { formatAmount, formatToday, greeting } from "@/lib/format";
+import { isSettled, totalsByCurrency } from "@/lib/homeSummary";
+
+const TYPE_ICON: Record<GroupType, string> = { FRIENDS: "👥", HOUSEHOLD: "🏠", TRAVEL: "✈️" };
+// Literal class names, so Tailwind's scanner finds them. Each group type gets its own colour.
+const TYPE_STYLE: Record<GroupType, { edge: string; tile: string }> = {
+  FRIENDS: { edge: "border-l-positive", tile: "bg-positive/15" },
+  HOUSEHOLD: { edge: "border-l-primary", tile: "bg-primary-soft" },
+  TRAVEL: { edge: "border-l-accent", tile: "bg-accent-soft" },
+};
 
 export default function HomePage() {
   const router = useRouter();
@@ -78,9 +89,16 @@ export default function HomePage() {
   return (
     <PageShell>
       <header className="mb-8">
-        <p className="font-sans text-sm text-ink-muted">Welcome back</p>
-        <h1 className="font-sans text-2xl font-extrabold text-ink sm:text-3xl">{name}</h1>
+        <p className="font-sans text-sm text-ink-muted">{formatToday()}</p>
+        <h1 className="font-sans text-2xl font-extrabold text-ink sm:text-3xl">
+          {greeting()}, {name.split(" ")[0]}
+        </h1>
+        {groups && groups.length > 0 && (
+          <p className="mt-1 font-sans text-sm text-ink-muted">{standingLine(groups)}</p>
+        )}
       </header>
+
+      {groups && groups.length > 0 && <BalanceHero groups={groups} />}
 
       <div className="mb-4 flex items-center justify-between gap-3">
         <h2 className="font-sans text-sm font-semibold text-ink">
@@ -159,12 +177,36 @@ export default function HomePage() {
                 href={`/groups/${group.id}`}
                 className="block rounded-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
-                <Card className="transition-all hover:border-primary/40">
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="truncate font-sans text-base font-semibold text-ink">{group.name}</span>
-                    <span className="shrink-0 font-sans text-xs text-ink-muted">
-                      {groupTypeLabel(group.groupType)} · {group.memberCount} {group.memberCount === 1 ? "member" : "members"} · {group.currency}
+                <Card className={`h-full border-l-4 ${(TYPE_STYLE[group.groupType] ?? TYPE_STYLE.FRIENDS).edge} transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md`}>
+                  <div className="flex items-start gap-3">
+                    <span
+                      aria-hidden="true"
+                      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-xl ${(TYPE_STYLE[group.groupType] ?? TYPE_STYLE.FRIENDS).tile}`}
+                    >
+                      {TYPE_ICON[group.groupType] ?? TYPE_ICON.FRIENDS}
                     </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-sans text-base font-semibold text-ink">{group.name}</p>
+                      <p className="font-sans text-xs text-ink-muted">
+                        {groupTypeLabel(group.groupType)} · {group.memberCount}{" "}
+                        {group.memberCount === 1 ? "member" : "members"} · {group.currency}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="mt-4 flex items-end justify-between gap-3">
+                    <div className="flex -space-x-1">
+                      {group.memberNames.slice(0, 4).map((n, i) => (
+                        <span key={`${n}-${i}`} className="rounded-full bg-surface ring-2 ring-surface">
+                          <Avatar name={n} size="sm" />
+                        </span>
+                      ))}
+                      {group.memberNames.length > 4 && (
+                        <span className="flex h-7 min-w-7 items-center justify-center rounded-full bg-surface-muted px-1.5 font-sans text-[11px] font-semibold text-ink-muted ring-2 ring-surface">
+                          +{group.memberNames.length - 4}
+                        </span>
+                      )}
+                    </div>
+                    <BalanceLine balance={group.yourBalance} symbol={group.currencySymbol} />
                   </div>
                 </Card>
               </Link>
@@ -174,4 +216,73 @@ export default function HomePage() {
       )}
     </PageShell>
   );
+}
+
+function BalanceLine({ balance, symbol }: { balance: number; symbol: string }) {
+  if (isSettled(balance)) {
+    return <span className="font-sans text-sm font-medium text-ink-muted">Settled up</span>;
+  }
+  const owed = balance > 0;
+  return (
+    <span className="text-right">
+      <span className="block font-sans text-[11px] text-ink-muted">{owed ? "you are owed" : "you owe"}</span>
+      <span
+        className={`font-sans text-base font-bold tabular-nums ${owed ? "text-positive" : "text-negative"}`}
+      >
+        {symbol}
+        {formatAmount(Math.abs(balance))}
+      </span>
+    </span>
+  );
+}
+
+// The "how do I stand overall" card. One row per currency, because amounts in different
+// currencies can't be added together.
+function BalanceHero({ groups }: { groups: GroupSummaryResponse[] }) {
+  const totals = totalsByCurrency(groups);
+  return (
+    <section
+      aria-label="Your overall balance"
+      className="mb-8 overflow-hidden rounded-3xl bg-gradient-to-br from-primary to-[rgb(var(--color-primary-edge))] p-5 text-on-primary shadow-lg sm:p-6"
+    >
+      <p className="font-sans text-sm opacity-80">Overall</p>
+      {totals.length === 0 ? (
+        <p className="mt-1 font-sans text-2xl font-extrabold">You&apos;re all settled up 🎉</p>
+      ) : (
+        <div className="mt-2 space-y-4">
+          {totals.map((t) => {
+            const net = t.owed - t.owe;
+            return (
+              <div key={t.currency}>
+                <p className="font-sans text-3xl font-extrabold tabular-nums sm:text-4xl">
+                  {isSettled(net) ? "Even" : net > 0 ? "You are owed " : "You owe "}
+                  {!isSettled(net) && `${t.symbol}${formatAmount(Math.abs(net))}`}
+                </p>
+                <div className="mt-2 flex flex-wrap gap-2 font-sans text-sm">
+                  <span className="rounded-full bg-white/15 px-3 py-1">
+                    Owed to you {t.symbol}
+                    {formatAmount(t.owed)}
+                  </span>
+                  <span className="rounded-full bg-white/15 px-3 py-1">
+                    You owe {t.symbol}
+                    {formatAmount(t.owe)}
+                  </span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+}
+
+// One plain sentence about where you stand, from the same numbers as the cards.
+function standingLine(groups: GroupSummaryResponse[]): string {
+  const owedIn = groups.filter((g) => !isSettled(g.yourBalance) && g.yourBalance > 0).length;
+  const oweIn = groups.filter((g) => !isSettled(g.yourBalance) && g.yourBalance < 0).length;
+  if (owedIn === 0 && oweIn === 0) return "Everything is settled up.";
+  const groupsWord = (n: number) => `${n} ${n === 1 ? "group" : "groups"}`;
+  if (owedIn && oweIn) return `You're owed in ${groupsWord(owedIn)} and owe in ${groupsWord(oweIn)}.`;
+  return owedIn ? `You're owed in ${groupsWord(owedIn)}.` : `You owe in ${groupsWord(oweIn)}.`;
 }
