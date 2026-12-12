@@ -105,7 +105,7 @@ export default function LiveBillsSection({ groupId }: LiveBillsSectionProps) {
         <button
           type="button"
           onClick={() => setShowForm(true)}
-          className="rounded-full font-sans text-sm font-semibold text-primary transition-colors hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          className="touch-target rounded-full font-sans text-sm font-semibold text-primary transition-colors hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         >
           + Split a bill live
         </button>
@@ -164,7 +164,7 @@ export default function LiveBillsSection({ groupId }: LiveBillsSectionProps) {
               <button
                 type="button"
                 onClick={() => setItems((prev) => [...prev, newDraftItem()])}
-                className="rounded-full font-sans text-sm font-semibold text-primary transition-colors hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                className="touch-target rounded-full font-sans text-sm font-semibold text-primary transition-colors hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
                 + Add item
               </button>

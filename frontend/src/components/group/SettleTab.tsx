@@ -97,7 +97,7 @@ export default function SettleTab({ groupId, settlements, currentUserId, onSettl
                         type="button"
                         onClick={() => handleSettleUp(s)}
                         disabled={settlingKey === key}
-                        className="whitespace-nowrap rounded-full font-sans text-sm font-semibold text-primary transition-colors hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60"
+                        className="touch-target whitespace-nowrap rounded-full font-sans text-sm font-semibold text-primary transition-colors hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         {settlingKey === key ? "Recording…" : "Mark as paid"}
                       </button>
@@ -107,7 +107,7 @@ export default function SettleTab({ groupId, settlements, currentUserId, onSettl
                         type="button"
                         onClick={() => handleSendReminder(s)}
                         disabled={remindingKey === key || alreadyReminded}
-                        className="whitespace-nowrap rounded-full font-sans text-sm font-semibold text-ink-muted transition-colors hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60"
+                        className="touch-target whitespace-nowrap rounded-full font-sans text-sm font-semibold text-ink-muted transition-colors hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         {remindingKey === key ? "Sending…" : alreadyReminded ? "Reminded ✓" : "Send reminder"}
                       </button>

@@ -83,7 +83,7 @@ export default function ReceiptSection({ groupId, expenseId, hasReceipt, onChang
             type="button"
             onClick={handleViewToggle}
             disabled={loadingPreview}
-            className="rounded-full font-sans text-sm font-semibold text-primary transition-colors hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60"
+            className="touch-target rounded-full font-sans text-sm font-semibold text-primary transition-colors hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60"
           >
             {loadingPreview ? "Loading…" : previewUrl ? "Hide receipt" : "View receipt"}
           </button>
@@ -92,7 +92,7 @@ export default function ReceiptSection({ groupId, expenseId, hasReceipt, onChang
           type="button"
           onClick={() => fileInputRef.current?.click()}
           disabled={uploading}
-          className="rounded-full font-sans text-sm font-semibold text-primary transition-colors hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60"
+          className="touch-target rounded-full font-sans text-sm font-semibold text-primary transition-colors hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60"
         >
           {uploading ? "Uploading…" : hasReceipt ? "Replace receipt" : "+ Add receipt"}
         </button>
@@ -100,7 +100,7 @@ export default function ReceiptSection({ groupId, expenseId, hasReceipt, onChang
           <button
             type="button"
             onClick={handleRemove}
-            className="rounded-full font-sans text-sm font-semibold text-negative transition-colors hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-negative"
+            className="touch-target rounded-full font-sans text-sm font-semibold text-negative transition-colors hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-negative"
           >
             Remove
           </button>

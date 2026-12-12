@@ -70,7 +70,7 @@ export default function GroupHeader({ groupId, group, currentUserId, onGroupUpda
               type="button"
               onClick={() => setShowDeleteGroupDialog(true)}
               disabled={deletingGroup}
-              className="whitespace-nowrap rounded-full font-sans text-sm font-semibold text-negative transition-colors hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-negative disabled:cursor-not-allowed disabled:opacity-60"
+              className="touch-target whitespace-nowrap rounded-full font-sans text-sm font-semibold text-negative transition-colors hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-negative disabled:cursor-not-allowed disabled:opacity-60"
             >
               {deletingGroup ? "Deleting…" : "Delete group"}
             </button>
@@ -79,7 +79,7 @@ export default function GroupHeader({ groupId, group, currentUserId, onGroupUpda
               type="button"
               onClick={() => setShowLeaveGroupDialog(true)}
               disabled={leavingGroup}
-              className="whitespace-nowrap rounded-full font-sans text-sm font-semibold text-negative transition-colors hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-negative disabled:cursor-not-allowed disabled:opacity-60"
+              className="touch-target whitespace-nowrap rounded-full font-sans text-sm font-semibold text-negative transition-colors hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-negative disabled:cursor-not-allowed disabled:opacity-60"
             >
               {leavingGroup ? "Leaving…" : "Leave group"}
             </button>
@@ -100,14 +100,14 @@ export default function GroupHeader({ groupId, group, currentUserId, onGroupUpda
           <button
             type="button"
             onClick={() => setShowMemberForm((s) => !s)}
-            className="rounded-full font-sans text-sm font-semibold text-primary transition-colors hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            className="touch-target rounded-full font-sans text-sm font-semibold text-primary transition-colors hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
             {showMemberForm ? "Cancel" : "+ Add member"}
           </button>
           <button
             type="button"
             onClick={() => setShowInvite((s) => !s)}
-            className="rounded-full font-sans text-sm font-semibold text-primary transition-colors hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            className="touch-target rounded-full font-sans text-sm font-semibold text-primary transition-colors hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
             {showInvite ? "Hide invite" : "Invite link / QR"}
           </button>
@@ -115,7 +115,7 @@ export default function GroupHeader({ groupId, group, currentUserId, onGroupUpda
             <button
               type="button"
               onClick={() => setShowWeights((s) => !s)}
-              className="rounded-full font-sans text-sm font-semibold text-primary transition-colors hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              className="touch-target rounded-full font-sans text-sm font-semibold text-primary transition-colors hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
               {showWeights ? "Close weights" : "Split weights"}
             </button>

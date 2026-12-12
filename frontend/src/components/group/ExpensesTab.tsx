@@ -156,7 +156,7 @@ export default function ExpensesTab({
             setEditingExpense(null);
             setShowExpenseForm((s) => !s);
           }}
-          className="ml-auto rounded-full font-sans text-sm font-semibold text-primary transition-colors hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          className="ml-auto touch-target rounded-full font-sans text-sm font-semibold text-primary transition-colors hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         >
           {showExpenseForm ? "Cancel" : "+ Add expense"}
         </button>

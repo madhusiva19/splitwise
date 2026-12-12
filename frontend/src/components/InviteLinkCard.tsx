@@ -84,7 +84,7 @@ export default function InviteLinkCard({ groupId, groupName, onClose }: InviteLi
         <button
           type="button"
           onClick={onClose}
-          className="rounded-full font-sans text-sm font-semibold text-ink-muted hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          className="touch-target rounded-full font-sans text-sm font-semibold text-ink-muted hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         >
           Close
         </button>
