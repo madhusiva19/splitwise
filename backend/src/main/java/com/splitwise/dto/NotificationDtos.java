@@ -11,6 +11,7 @@ public class NotificationDtos {
             NotificationType type,
             String message,
             String groupId,
+            String inviteToken,
             boolean read,
             Instant createdAt
     ) {}

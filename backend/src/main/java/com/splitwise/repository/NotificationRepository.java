@@ -11,6 +11,9 @@ public interface NotificationRepository extends JpaRepository<Notification, Stri
     List<Notification> findByRecipientIdOrderByCreatedAtDesc(String userId);
     long countByRecipientIdAndReadFalse(String userId);
     List<Notification> findByGroupId(String groupId);
+    boolean existsByRecipientIdAndTypeAndInviteToken(String recipientId, NotificationType type, String inviteToken);
+    List<Notification> findByRecipientIdAndTypeAndGroupIdAndReadFalse(
+            String recipientId, NotificationType type, String groupId);
 
     // Used by the settle-up digest to avoid re-nudging a user for the same stale balance —
     // "since" is the group's last-activity timestamp, so a nudge sent before that point doesn't

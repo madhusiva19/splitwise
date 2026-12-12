@@ -126,6 +126,27 @@ class GroupInviteServiceTest {
     }
 
     @Test
+    void openingTheLinkWhileLoggedInLeavesAnInvitationInNotifications() {
+        when(inviteRepository.findByToken("tok")).thenReturn(Optional.of(invite("tok", Instant.now().plusSeconds(60), null)));
+
+        service.preview("tok", "u2");
+        verify(notificationService).notifyGroupInvite("u2", "Madhu invited you to join Trip", "g1", "tok");
+
+        // Members and anonymous visitors get nothing.
+        service.preview("tok", "u1");
+        service.preview("tok", null);
+        verify(notificationService, org.mockito.Mockito.times(1))
+                .notifyGroupInvite(anyString(), anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void acceptingClearsThePendingInvitation() {
+        when(inviteRepository.findByToken("tok")).thenReturn(Optional.of(invite("tok", Instant.now().plusSeconds(60), null)));
+        service.accept("tok", "u2");
+        verify(notificationService).markGroupInvitesRead("u2", "g1");
+    }
+
+    @Test
     void previewShowsGroupAndWhetherTheViewerAlreadyBelongs() {
         when(inviteRepository.findByToken("tok")).thenReturn(Optional.of(invite("tok", Instant.now().plusSeconds(60), null)));
         var anon = service.preview("tok", null);

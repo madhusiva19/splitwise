@@ -32,6 +32,10 @@ public class Notification {
     @Column(name = "group_id")
     private String groupId;
 
+    // Set only on GROUP_INVITE notifications: the invite link's token (opens /join/{token}).
+    @Column(name = "invite_token", length = 64)
+    private String inviteToken;
+
     @Builder.Default
     @Column(nullable = false)
     private boolean read = false;

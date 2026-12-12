@@ -100,6 +100,29 @@ public class NotificationService {
 
     @Transactional
     public void notify(String recipientUserId, NotificationType type, String message, String groupId) {
+        notify(recipientUserId, type, message, groupId, null);
+    }
+
+    /** Leaves a "you've been invited" notification for someone who opened an invite link. Once per link. */
+    @Transactional
+    public void notifyGroupInvite(String recipientUserId, String message, String groupId, String inviteToken) {
+        if (notificationRepository.existsByRecipientIdAndTypeAndInviteToken(
+                recipientUserId, NotificationType.GROUP_INVITE, inviteToken)) {
+            return;
+        }
+        notify(recipientUserId, NotificationType.GROUP_INVITE, message, groupId, inviteToken);
+    }
+
+    /** The invitation was accepted: it no longer needs the person's attention. */
+    @Transactional
+    public void markGroupInvitesRead(String recipientUserId, String groupId) {
+        List<Notification> pending = notificationRepository.findByRecipientIdAndTypeAndGroupIdAndReadFalse(
+                recipientUserId, NotificationType.GROUP_INVITE, groupId);
+        pending.forEach(n -> n.setRead(true));
+        notificationRepository.saveAll(pending);
+    }
+
+    private void notify(String recipientUserId, NotificationType type, String message, String groupId, String inviteToken) {
         User recipient = userRepository.findById(recipientUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
@@ -108,6 +131,7 @@ public class NotificationService {
                 .type(type)
                 .message(message)
                 .groupId(groupId)
+                .inviteToken(inviteToken)
                 .build();
 
         notification = notificationRepository.save(notification);
@@ -159,6 +183,7 @@ public class NotificationService {
                 notification.getType(),
                 notification.getMessage(),
                 notification.getGroupId(),
+                notification.getInviteToken(),
                 notification.isRead(),
                 notification.getCreatedAt()
         );

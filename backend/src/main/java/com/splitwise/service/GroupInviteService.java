@@ -72,13 +72,24 @@ public class GroupInviteService {
     }
 
     /** Public: what the join page shows before sign-in. {@code viewerUserId} may be null. */
-    @Transactional(readOnly = true)
+    @Transactional
     public InvitePreviewResponse preview(String token, String viewerUserId) {
         GroupInvite invite = requireActive(token);
         Group group = invite.getGroup();
         List<GroupMember> members = groupMemberRepository.findByGroupId(group.getId());
         boolean already = viewerUserId != null
                 && members.stream().anyMatch(m -> m.getUser().getId().equals(viewerUserId));
+        // A logged-in visitor who isn't in the group yet gets the invitation kept in their
+        // notifications, so it's still there if they close the page or log in again later.
+        if (viewerUserId != null && !already) {
+            try {
+                notificationService.notifyGroupInvite(viewerUserId,
+                        invite.getCreatedBy().getName() + " invited you to join " + group.getName(),
+                        group.getId(), invite.getToken());
+            } catch (Exception e) {
+                log.warn("Failed to save invitation notification for group {}", group.getId(), e);
+            }
+        }
         return new InvitePreviewResponse(group.getName(), invite.getCreatedBy().getName(), members.size(), already);
     }
 
@@ -91,10 +102,12 @@ public class GroupInviteService {
 
         // Opening the link twice (or from a second device) is harmless.
         if (groupMemberRepository.existsByGroupIdAndUserId(group.getId(), userId)) {
+            notificationService.markGroupInvitesRead(userId, group.getId());
             return new JoinGroupResponse(group.getId(), group.getName(), true);
         }
 
         groupMemberRepository.save(GroupMember.builder().group(group).user(user).build());
+        notificationService.markGroupInvitesRead(userId, group.getId());
 
         for (GroupMember m : groupMemberRepository.findByGroupId(group.getId())) {
             if (m.getUser().getId().equals(userId)) continue;
