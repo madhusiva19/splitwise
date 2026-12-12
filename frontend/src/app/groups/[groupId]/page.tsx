@@ -13,6 +13,8 @@ import ExpensesTab from "@/components/group/ExpensesTab";
 import BalancesTab from "@/components/group/BalancesTab";
 import SettleTab from "@/components/group/SettleTab";
 import RecurringTab from "@/components/group/RecurringTab";
+import ShoppingTab from "@/components/group/ShoppingTab";
+import { groupFeatures } from "@/lib/groupTypes";
 import { getGroup, GroupResponse } from "@/lib/groups";
 import { getCurrentUser } from "@/lib/auth";
 import { CurrencyContext } from "@/lib/currency";
@@ -39,10 +41,11 @@ const TAB_ICONS: Record<string, Icon3DName> = {
   balances: "pie",
   settle: "coin",
   recurring: "repeat",
+  shopping: "receipt",
   activity: "clock",
 };
 
-type Tab = "expenses" | "balances" | "settle" | "recurring" | "activity";
+type Tab = "expenses" | "balances" | "settle" | "recurring" | "shopping" | "activity";
 
 export default function GroupDetailPage() {
   const router = useRouter();
@@ -60,6 +63,8 @@ export default function GroupDetailPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("expenses");
   const [currentUserId, setCurrentUserId] = useState("");
+  // Set by "Add as expense" on the shopping list; the Expenses tab opens its form with it.
+  const [expenseDraft, setExpenseDraft] = useState<string | null>(null);
 
   useEffect(() => {
     // Who-am-I first, so a logged-out visit redirects once instead of firing eight requests
@@ -180,7 +185,7 @@ export default function GroupDetailPage() {
 
       <nav className="-mx-4 mb-6 overflow-x-auto px-4">
         <div className="inline-flex gap-1 whitespace-nowrap rounded-full border border-border bg-surface-muted p-1 font-sans text-sm">
-          {(["expenses", "balances", "settle", "recurring", "activity"] as Tab[]).map((t) => (
+          {(["expenses", "balances", "settle", "recurring", ...(groupFeatures(group.groupType).shopping ? ["shopping"] : []), "activity"] as Tab[]).map((t) => (
             <button
               key={t}
               type="button"
@@ -199,6 +204,8 @@ export default function GroupDetailPage() {
                 ? "Settle up"
                 : t === "recurring"
                 ? "Recurring"
+                : t === "shopping"
+                ? "Shopping"
                 : "Activity"}
             </button>
           ))}
@@ -213,6 +220,8 @@ export default function GroupDetailPage() {
           categoryBreakdown={categoryBreakdown}
           spendingTrend={spendingTrend}
           currentUserId={currentUserId}
+          draftDescription={expenseDraft}
+          onDraftUsed={() => setExpenseDraft(null)}
           onExpensesChanged={setExpenses}
           onDerivedDataChanged={refreshAfterExpenseChange}
         />
@@ -247,6 +256,18 @@ export default function GroupDetailPage() {
           currentUserId={currentUserId}
           onCreated={handleRecurringExpenseCreated}
           onDeactivated={handleRecurringExpenseDeactivated}
+        />
+      )}
+
+      {tab === "shopping" && groupFeatures(group.groupType).shopping && (
+        <ShoppingTab
+          groupId={groupId}
+          members={group.members}
+          currentUserId={currentUserId}
+          onAddAsExpense={(description) => {
+            setExpenseDraft(description);
+            setTab("expenses");
+          }}
         />
       )}
 

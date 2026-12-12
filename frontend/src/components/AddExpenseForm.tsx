@@ -37,14 +37,16 @@ interface AddExpenseFormProps {
   groupId: string;
   members: GroupMember[];
   expense?: ExpenseResponse;
+  /** Pre-fills the description of a new expense (e.g. from the shopping list). */
+  initialDescription?: string;
   onSaved: (expense: ExpenseResponse) => void;
   onCancel: () => void;
 }
 
-export default function AddExpenseForm({ groupId, members, expense, onSaved, onCancel }: AddExpenseFormProps) {
+export default function AddExpenseForm({ groupId, members, expense, initialDescription, onSaved, onCancel }: AddExpenseFormProps) {
   const { symbol } = useCurrency();
   const isEditing = !!expense;
-  const [description, setDescription] = useState(expense?.description ?? "");
+  const [description, setDescription] = useState(expense?.description ?? initialDescription ?? "");
   const [amount, setAmount] = useState(expense ? String(expense.amount) : "");
   const [mode, setMode] = useState<EntryMode>(expense?.splitType ?? "EQUAL");
   const [itemizedResult, setItemizedResult] = useState<ItemizedResult | null>(null);

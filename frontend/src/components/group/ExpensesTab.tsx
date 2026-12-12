@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Card from "@/components/Card";
 import ErrorBanner from "@/components/ErrorBanner";
 import EmptyState from "@/components/EmptyState";
@@ -30,6 +30,9 @@ interface ExpensesTabProps {
   categoryBreakdown: CategoryBreakdown[] | null;
   spendingTrend: SpendingTrendResponse | null;
   currentUserId: string;
+  /** Set by "Add as expense" on the shopping list: opens the form with this description. */
+  draftDescription?: string | null;
+  onDraftUsed?: () => void;
   onExpensesChanged: (expenses: ExpenseResponse[]) => void;
   onDerivedDataChanged: () => Promise<void>;
 }
@@ -41,11 +44,26 @@ export default function ExpensesTab({
   categoryBreakdown,
   spendingTrend,
   currentUserId,
+  draftDescription,
+  onDraftUsed,
   onExpensesChanged,
   onDerivedDataChanged,
 }: ExpensesTabProps) {
   const { symbol } = useCurrency();
   const [showExpenseForm, setShowExpenseForm] = useState(false);
+
+  // Arriving from the shopping list with something to record: open the form for it.
+  // The text is copied here and the parent told, so coming back to this tab later doesn't reopen it.
+  const [prefill, setPrefill] = useState<string | null>(null);
+  useEffect(() => {
+    if (draftDescription) {
+      setPrefill(draftDescription);
+      setEditingExpense(null);
+      setShowExpenseForm(true);
+      onDraftUsed?.();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftDescription]);
   const [editingExpense, setEditingExpense] = useState<ExpenseResponse | null>(null);
   const [deletingExpenseId, setDeletingExpenseId] = useState<string | null>(null);
   const [expenseActionError, setExpenseActionError] = useState<string | null>(null);
@@ -57,6 +75,7 @@ export default function ExpensesTab({
   const [undoing, setUndoing] = useState(false);
 
   async function handleExpenseSaved(expense: ExpenseResponse) {
+    setPrefill(null);
     setShowExpenseForm(false);
     setEditingExpense(null);
 
@@ -165,10 +184,15 @@ export default function ExpensesTab({
       {showExpenseForm && (
         <Card className="mb-6">
           <AddExpenseForm
+            key={prefill ?? "new"}
             groupId={groupId}
             members={members}
+            initialDescription={prefill ?? undefined}
             onSaved={handleExpenseSaved}
-            onCancel={() => setShowExpenseForm(false)}
+            onCancel={() => {
+              setShowExpenseForm(false);
+              setPrefill(null);
+            }}
           />
         </Card>
       )}
