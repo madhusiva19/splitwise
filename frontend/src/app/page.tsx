@@ -152,7 +152,7 @@ export default function HomePage() {
           icon={<Icon3D name="coin" size={64} idle />}
         />
       ) : (
-        <ul className="space-y-3">
+        <ul className="grid gap-3 md:grid-cols-2">
           {groups.map((group) => (
             <li key={group.id}>
               <Link

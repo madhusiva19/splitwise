@@ -59,7 +59,7 @@ export default function AccountPage() {
 
   if (loadError) {
     return (
-      <PageShell>
+      <PageShell narrow>
         <ErrorBanner message={loadError} />
       </PageShell>
     );
@@ -67,7 +67,7 @@ export default function AccountPage() {
   if (!me) return null;
 
   return (
-    <PageShell>
+    <PageShell narrow>
       <header className="mb-8">
         <Link
           href="/"

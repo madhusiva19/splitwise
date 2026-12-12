@@ -65,6 +65,21 @@
   body {
     @apply bg-bg text-ink font-sans transition-colors duration-200;
   }
+  /* Soft colour glows + a faint dot grid behind every page, so the background
+     isn't a flat sheet. Fixed, so it doesn't scroll or repaint with content. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image:
+      radial-gradient(60rem 38rem at 8% -8%, rgb(var(--color-primary) / 0.2), transparent 62%),
+      radial-gradient(46rem 32rem at 100% 4%, rgb(var(--color-accent) / 0.16), transparent 60%),
+      radial-gradient(50rem 36rem at 80% 108%, rgb(var(--color-primary) / 0.14), transparent 62%),
+      radial-gradient(rgb(var(--color-ink) / 0.07) 1px, transparent 1.4px);
+    background-size: auto, auto, auto, 22px 22px;
+  }
 }
 
 /* ---- the auth-screen dog (components/AuthDog.tsx) ---- */
