@@ -3,15 +3,29 @@ import localFont from "next/font/local";
 import "./globals.css";
 import { Icon3DDefs } from "@/components/Icon3D";
 
-// Inter, self-hosted from the @fontsource-variable/inter package rather than next/font/google,
-// so building the app never depends on reaching Google's servers (Docker and CI builds broke
-// whenever that download failed). One variable file covers every weight.
-const inter = localFont({
-  src: "../../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2",
-  weight: "100 900",
+// Poppins, self-hosted from the @fontsource/poppins package rather than next/font/google, so
+// building the app never depends on reaching Google's servers (Docker and CI builds broke whenever
+// that download failed). Poppins has no variable file, so each weight the app uses is listed.
+// (next/font needs the paths written out literally, so no helper function here.)
+const poppins = localFont({
+  src: [
+    { path: "../../node_modules/@fontsource/poppins/files/poppins-latin-400-normal.woff2", weight: "400", style: "normal" },
+    { path: "../../node_modules/@fontsource/poppins/files/poppins-latin-500-normal.woff2", weight: "500", style: "normal" },
+    { path: "../../node_modules/@fontsource/poppins/files/poppins-latin-600-normal.woff2", weight: "600", style: "normal" },
+    { path: "../../node_modules/@fontsource/poppins/files/poppins-latin-700-normal.woff2", weight: "700", style: "normal" },
+    { path: "../../node_modules/@fontsource/poppins/files/poppins-latin-800-normal.woff2", weight: "800", style: "normal" },
+  ],
+  display: "swap",
+  variable: "--font-poppins",
+});
+
+// Peace Sans (one weight, SIL Open Font License) is only for the "Splitwise" wordmark.
+const peaceSans = localFont({
+  src: "../../node_modules/@fontsource/peace-sans/files/peace-sans-latin-400-normal.woff2",
+  weight: "400",
   style: "normal",
   display: "swap",
-  variable: "--font-inter",
+  variable: "--font-peace-sans",
 });
 
 export const metadata: Metadata = {
@@ -35,7 +49,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={inter.variable} suppressHydrationWarning>
+    <html lang="en" className={`${poppins.variable} ${peaceSans.variable}`} suppressHydrationWarning>
       <body>
         {/* Runs before paint so an explicit stored theme choice applies immediately,
             instead of flashing the default light theme first. */}

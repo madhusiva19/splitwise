@@ -31,7 +31,9 @@ const config: Config = {
         "on-negative": "rgb(var(--color-on-negative) / <alpha-value>)",
       },
       fontFamily: {
-        sans: ["var(--font-inter)", "sans-serif"],
+        sans: ["var(--font-poppins)", "sans-serif"],
+        // The "Splitwise" wordmark only.
+        brand: ["var(--font-peace-sans)", "var(--font-poppins)", "sans-serif"],
       },
       boxShadow: {
         card: "0 2px 24px -4px rgb(0 0 0 / 0.08)",

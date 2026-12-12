@@ -64,7 +64,7 @@ export default function CategoryBreakdownChart({ breakdown, activeCategory, onCa
               width={100}
               tickLine={false}
               axisLine={{ stroke: chartTheme.axisLine }}
-              tick={{ fill: chartTheme.tick, fontSize: 12, fontFamily: "var(--font-inter), sans-serif" }}
+              tick={{ fill: chartTheme.tick, fontSize: 12, fontFamily: "var(--font-poppins), sans-serif" }}
             />
             <Tooltip
               cursor={{ fill: chartTheme.axisLine, opacity: 0.3 }}
@@ -72,7 +72,7 @@ export default function CategoryBreakdownChart({ breakdown, activeCategory, onCa
                 background: chartTheme.tooltipBg,
                 border: `1px solid ${chartTheme.tooltipBorder}`,
                 borderRadius: 12,
-                fontFamily: "var(--font-inter), sans-serif",
+                fontFamily: "var(--font-poppins), sans-serif",
                 fontSize: 12,
                 color: chartTheme.tick,
               }}
