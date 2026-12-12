@@ -1,6 +1,7 @@
 "use client";
 
 import { useCurrency } from "@/lib/currency";
+import { formatAmount } from "@/lib/format";
 
 interface MoneyProps {
   amount: number;
@@ -14,7 +15,7 @@ export default function Money({ amount, showSign }: MoneyProps) {
 
   return (
     <span className={`font-sans font-semibold tabular-nums ${isNegative ? "text-negative" : "text-positive"}`}>
-      {sign}{symbol}{Math.abs(amount).toFixed(2)}
+      {sign}{symbol}{formatAmount(Math.abs(amount))}
     </span>
   );
 }

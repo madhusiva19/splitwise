@@ -13,6 +13,7 @@ import { Chore, listChores, todayLocal } from "@/lib/chores";
 import { ShoppingItem, listShoppingItems } from "@/lib/shopping";
 import { groupFeatures, groupTypeLabel } from "@/lib/groupTypes";
 import { choreSummary, expenseAttention, monthSpending, myMoney, shoppingSummary } from "@/lib/dashboard";
+import { formatAmount, formatWhen } from "@/lib/format";
 
 export type OverviewTarget = "expenses" | "settle" | "chores" | "shopping" | "activity";
 
@@ -88,6 +89,8 @@ export default function OverviewTab({ group, currentUserId, expenses, balances, 
 
   return (
     <div className="space-y-6">
+      <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
+      <div className="space-y-6">
       {/* Your money */}
       <Card>
         <p className="font-sans text-sm font-medium text-ink-muted">Your balance in {group.name}</p>
@@ -149,15 +152,17 @@ export default function OverviewTab({ group, currentUserId, expenses, balances, 
         )}
       </section>
 
+      </div>
+
+      <div className="space-y-6">
       {/* This month */}
       <Card>
         <div className="flex items-baseline justify-between gap-3">
           <h2 className="font-sans text-sm font-semibold text-ink">This month</h2>
-          <span className="font-sans text-xs text-ink-muted">{groupTypeLabel(group.groupType)} group</span>
         </div>
         <p className="mt-1 font-sans text-2xl font-extrabold text-ink">
           {symbol}
-          {month.total.toFixed(2)}
+          {formatAmount(month.total)}
         </p>
         <p className="font-sans text-sm text-ink-muted">spent across {plural(month.count, "expense", "expenses")}</p>
         {month.byPayer.length > 0 && (
@@ -170,7 +175,7 @@ export default function OverviewTab({ group, currentUserId, expenses, balances, 
                 </span>
                 <span className="font-semibold tabular-nums text-ink">
                   {symbol}
-                  {p.amount.toFixed(2)}
+                  {formatAmount(p.amount)}
                 </span>
               </li>
             ))}
@@ -216,6 +221,9 @@ export default function OverviewTab({ group, currentUserId, expenses, balances, 
         </div>
       )}
 
+      </div>
+      </div>
+
       {/* Recent activity */}
       <section aria-label="Recent activity">
         <div className="mb-2 flex items-center justify-between gap-3">
@@ -239,7 +247,7 @@ export default function OverviewTab({ group, currentUserId, expenses, balances, 
             {activity.slice(0, 5).map((a) => (
               <li key={a.id} className="rounded-2xl border border-border bg-surface px-4 py-3 font-sans text-sm text-ink">
                 <p className="break-words">{a.message}</p>
-                <p className="mt-0.5 text-xs text-ink-muted">{new Date(a.occurredAt).toLocaleString()}</p>
+                <p className="mt-0.5 text-xs text-ink-muted">{formatWhen(a.occurredAt)}</p>
               </li>
             ))}
           </ul>

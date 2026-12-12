@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useCurrency } from "@/lib/currency";
 import { computeItemizedShares, ItemizedResult } from "@/lib/itemizedSplit";
 import { GroupMember } from "@/lib/groups";
+import { formatAmount } from "@/lib/format";
 
 interface LineItem {
   id: string;
@@ -151,9 +152,9 @@ export default function ItemizedExpenseEntry({ members, onChange }: ItemizedExpe
         ) : (
           <>
             <p className="font-sans text-xs text-ink-muted">
-              Subtotal {symbol}{itemsSubtotal.toFixed(2)}
-              {extraAmount > 0 ? ` + ${symbol}${extraAmount.toFixed(2)} extra` : ""} ={" "}
-              <span className="font-semibold text-ink">Total {symbol}{result.amount.toFixed(2)}</span>
+              Subtotal {symbol}{formatAmount(itemsSubtotal)}
+              {extraAmount > 0 ? ` + ${symbol}${formatAmount(extraAmount)} extra` : ""} ={" "}
+              <span className="font-semibold text-ink">Total {symbol}{formatAmount(result.amount)}</span>
             </p>
             <ul className="mt-2 space-y-1">
               {result.shares.map((s) => {
@@ -161,7 +162,7 @@ export default function ItemizedExpenseEntry({ members, onChange }: ItemizedExpe
                 return (
                   <li key={s.userId} className="flex items-center justify-between font-sans text-sm text-ink">
                     <span>{member?.name ?? "Unknown"}</span>
-                    <span className="tabular-nums">{symbol}{s.amount.toFixed(2)}</span>
+                    <span className="tabular-nums">{symbol}{formatAmount(s.amount)}</span>
                   </li>
                 );
               })}

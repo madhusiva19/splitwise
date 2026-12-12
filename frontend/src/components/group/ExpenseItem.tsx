@@ -7,6 +7,7 @@ import ExpenseConfirmation from "@/components/group/ExpenseConfirmation";
 import ExpenseHistory from "@/components/group/ExpenseHistory";
 import ReceiptSection from "@/components/group/ReceiptSection";
 import { ExpenseResponse, formatCategory } from "@/lib/expenses";
+import { formatDay } from "@/lib/format";
 
 interface ExpenseItemProps {
   groupId: string;
@@ -98,7 +99,7 @@ export default function ExpenseItem({
             )}
           </div>
           <p className="truncate font-sans text-xs text-ink-muted">
-            Paid by {expense.paidByName} · {new Date(expense.createdAt).toLocaleDateString()}
+            Paid by {expense.paidByName} · {formatDay(expense.createdAt)}
           </p>
         </div>
         <Money amount={expense.amount} />

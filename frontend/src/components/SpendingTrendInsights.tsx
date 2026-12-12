@@ -7,6 +7,7 @@ import { useCurrency } from "@/lib/currency";
 import { CategoryTrend, SpendingTrendResponse, formatCategory } from "@/lib/expenses";
 import { useTheme } from "@/lib/useTheme";
 import { CHART_COLOR, CHART_THEME } from "@/lib/chartTheme";
+import { formatAmount } from "@/lib/format";
 
 interface SpendingTrendInsightsProps {
   trend: SpendingTrendResponse | null;
@@ -31,12 +32,12 @@ function isNotable(t: CategoryTrend): boolean {
 function describeTrend(t: CategoryTrend, symbol: string): string {
   const label = formatCategory(t.category);
   if (t.percentChange === null) {
-    return `New this month: ${label} (${symbol}${t.currentMonthAmount.toFixed(2)})`;
+    return `New this month: ${label} (${symbol}${formatAmount(t.currentMonthAmount)})`;
   }
   const direction = t.percentChange > 0 ? "up" : "down";
   return `${label} spending is ${direction} ${Math.abs(t.percentChange).toFixed(0)}% this month (${symbol}${t.currentMonthAmount.toFixed(
     2
-  )} vs ${symbol}${t.previousMonthAmount.toFixed(2)})`;
+  )} vs ${symbol}${formatAmount(t.previousMonthAmount)})`;
 }
 
 export default function SpendingTrendInsights({ trend }: SpendingTrendInsightsProps) {
@@ -88,7 +89,7 @@ export default function SpendingTrendInsights({ trend }: SpendingTrendInsightsPr
                 fontSize: 12,
                 color: chartTheme.tick,
               }}
-              formatter={(value) => [`${symbol}${Number(value ?? 0).toFixed(2)}`, "Total"]}
+              formatter={(value) => [`${symbol}${formatAmount(Number(value ?? 0))}`, "Total"]}
             />
             <Bar dataKey="totalAmount" fill={CHART_COLOR[theme]} radius={[8, 8, 0, 0]} barSize={20} />
           </BarChart>

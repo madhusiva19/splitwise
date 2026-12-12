@@ -6,6 +6,7 @@ import EmptyState from "@/components/EmptyState";
 import Avatar from "@/components/Avatar";
 import { CardListSkeleton } from "@/components/Skeleton";
 import { ActivityItem, ActivityType } from "@/lib/activity";
+import { formatWhen } from "@/lib/format";
 
 const TYPE_LABELS: Record<ActivityType, string> = {
   EXPENSE_ADDED: "Expense",
@@ -56,7 +57,7 @@ export default function ActivityFeed({ items }: ActivityFeedProps) {
                 </span>
               </div>
               <p className="mt-1.5 pl-9 font-sans text-xs text-ink-muted">
-                {new Date(item.occurredAt).toLocaleString()}
+                {formatWhen(item.occurredAt)}
               </p>
             </Card>
           </li>

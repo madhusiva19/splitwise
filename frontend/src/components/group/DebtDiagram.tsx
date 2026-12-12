@@ -13,6 +13,7 @@ import {
   SettlementSuggestion,
 } from "@/lib/expenses";
 import { GroupMember } from "@/lib/groups";
+import { formatAmount } from "@/lib/format";
 
 type View = "after" | "before";
 
@@ -158,7 +159,7 @@ export default function DebtDiagram({ groupId, members, expenses, balances, sugg
           const y2 = to.y - uy * (NODE_R + 3);
           const mx = (x1 + x2) / 2;
           const my = (y1 + y2) / 2;
-          const label = `${symbol}${d.amount.toFixed(2)}`;
+          const label = `${symbol}${formatAmount(d.amount)}`;
           const labelW = label.length * 7.6 + 12;
           return (
             <g key={`${d.fromUserId}-${d.toUserId}`} className="text-primary">
@@ -217,7 +218,7 @@ export default function DebtDiagram({ groupId, members, expenses, balances, sugg
               {nameOf(d.fromUserId)} pays {nameOf(d.toUserId)}{" "}
               <span className="font-semibold tabular-nums">
                 {symbol}
-                {d.amount.toFixed(2)}
+                {formatAmount(d.amount)}
               </span>
             </li>
           ))}

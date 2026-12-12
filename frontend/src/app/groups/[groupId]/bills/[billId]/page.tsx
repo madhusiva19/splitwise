@@ -21,6 +21,7 @@ import {
   setClaim,
   subscribeToBill,
 } from "@/lib/bills";
+import { formatAmount } from "@/lib/format";
 
 const inputClass =
   "rounded-lg border border-transparent bg-surface-muted px-2.5 py-1.5 font-sans text-sm text-ink outline-none focus:border-primary focus:ring-2 focus:ring-primary/20";
@@ -99,7 +100,7 @@ export default function LiveBillPage() {
 
   if (!group || !bill) {
     return (
-      <PageShell>
+      <PageShell narrow>
         {loadError ? (
           <ErrorBanner message={loadError} />
         ) : (
@@ -113,14 +114,14 @@ export default function LiveBillPage() {
   }
 
   const currency = { code: group.currency, symbol: group.currencySymbol };
-  const money = (n: number) => `${currency.symbol}${n.toFixed(2)}`;
+  const money = (n: number) => `${currency.symbol}${formatAmount(n)}`;
   const isCreator = bill.createdByUserId === currentUserId;
   const isOpen = bill.status === "OPEN";
   const myShare = bill.shares.find((s) => s.userId === currentUserId);
 
   return (
     <CurrencyContext.Provider value={currency}>
-      <PageShell>
+      <PageShell narrow>
         <Link
           href={`/groups/${groupId}`}
           className="mb-6 inline-flex items-center gap-1 rounded-full font-sans text-sm text-ink-muted transition-colors hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"

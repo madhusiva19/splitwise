@@ -12,6 +12,7 @@ import DebtDiagram from "@/components/group/DebtDiagram";
 import Icon3D from "@/components/Icon3D";
 import { BalanceResponse, ExpenseResponse, SettlementSuggestion } from "@/lib/expenses";
 import { downloadGroupSummaryPdf, GroupMember } from "@/lib/groups";
+import { formatAmount } from "@/lib/format";
 
 interface BalancesTabProps {
   groupId: string;
@@ -53,9 +54,9 @@ export default function BalancesTab({
     const rows = balances.map((b) => {
       const status =
         b.netBalance > 0.004
-          ? `is owed ${symbol}${b.netBalance.toFixed(2)}`
+          ? `is owed ${symbol}${formatAmount(b.netBalance)}`
           : b.netBalance < -0.004
-          ? `owes ${symbol}${Math.abs(b.netBalance).toFixed(2)}`
+          ? `owes ${symbol}${formatAmount(Math.abs(b.netBalance))}`
           : "settled up";
       return [b.userName, b.netBalance.toFixed(2), status];
     });
@@ -92,13 +93,13 @@ export default function BalancesTab({
                   <>
                     Overall, you&rsquo;re owed{" "}
                     <span className="font-semibold text-positive">
-                      {symbol}{balanceSummary.toFixed(2)}
+                      {symbol}{formatAmount(balanceSummary)}
                     </span>
                   </>
                 ) : (
                   <>
                     Overall, you owe{" "}
-                    <span className="font-semibold text-negative">{symbol}{Math.abs(balanceSummary).toFixed(2)}</span>
+                    <span className="font-semibold text-negative">{symbol}{formatAmount(Math.abs(balanceSummary))}</span>
                   </>
                 )}
               </p>
@@ -155,7 +156,7 @@ export default function BalancesTab({
                       </span>
                       {b.disputedAmount > 0.004 && (
                         <span className="mt-0.5 block font-sans text-xs text-negative">
-                          {symbol}{b.disputedAmount.toFixed(2)} in dispute, not counted
+                          {symbol}{formatAmount(b.disputedAmount)} in dispute, not counted
                         </span>
                       )}
                     </div>

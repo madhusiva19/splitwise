@@ -7,6 +7,7 @@ import { useCurrency } from "@/lib/currency";
 import { CategoryBreakdown, ExpenseCategory, formatCategory } from "@/lib/expenses";
 import { useTheme } from "@/lib/useTheme";
 import { CATEGORY_COLORS, CHART_THEME } from "@/lib/chartTheme";
+import { formatAmount } from "@/lib/format";
 
 interface CategoryBreakdownChartProps {
   breakdown: CategoryBreakdown[] | null;
@@ -78,7 +79,7 @@ export default function CategoryBreakdownChart({ breakdown, activeCategory, onCa
               formatter={(value, _name, item) => {
                 const amount = Number(value ?? 0);
                 const count = item.payload.expenseCount as number;
-                return [`${symbol}${amount.toFixed(2)} · ${count} expense${count === 1 ? "" : "s"}`, item.payload.label];
+                return [`${symbol}${formatAmount(amount)} · ${count} expense${count === 1 ? "" : "s"}`, item.payload.label];
               }}
             />
             <Bar

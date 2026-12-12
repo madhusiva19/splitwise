@@ -22,6 +22,7 @@ import {
   CategoryBreakdown,
   SpendingTrendResponse,
 } from "@/lib/expenses";
+import { formatAmount } from "@/lib/format";
 
 interface ExpensesTabProps {
   groupId: string;
@@ -165,7 +166,7 @@ export default function ExpensesTab({
               : `${expenses.length} ${expenses.length === 1 ? "expense" : "expenses"}`}{" "}
             · Total{" "}
             <span className="font-semibold text-ink">
-              {symbol}{(filteredExpenses ?? expenses).reduce((sum, e) => sum + e.amount, 0).toFixed(2)}
+              {symbol}{formatAmount((filteredExpenses ?? expenses).reduce((sum, e) => sum + e.amount, 0))}
             </span>
           </p>
         )}

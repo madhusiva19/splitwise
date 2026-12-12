@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ExpenseHistoryEntry, getExpenseHistory } from "@/lib/expenses";
+import { formatWhen } from "@/lib/format";
 
 interface ExpenseHistoryProps {
   groupId: string;
@@ -41,7 +42,7 @@ export default function ExpenseHistory({ groupId, expenseId, version }: ExpenseH
         <li key={entry.id} className="font-sans text-xs">
           <p className="text-ink">
             <span className="font-semibold">{ACTION_LABEL[entry.action]}</span> by {entry.actorName}
-            <span className="text-ink-muted"> · {new Date(entry.createdAt).toLocaleString()}</span>
+            <span className="text-ink-muted"> · {formatWhen(entry.createdAt)}</span>
           </p>
           <p className="mt-0.5 text-ink-muted">{entry.summary}</p>
         </li>
