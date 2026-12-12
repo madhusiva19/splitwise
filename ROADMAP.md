@@ -1,19 +1,36 @@
 # Splitwise — Roadmap & Backlog
 
-_Status refreshed 2026-12-09 from the git log and working tree on `feature/phase1-pending-work`.
-Sections dated earlier are kept as history; where they disagree with "Status (2026-12-09)", that section wins._
+_Status refreshed 2026-12-12 from the git log and working tree on `feature/phase1-pending-work`.
+Sections dated earlier are kept as history; where they disagree with "Status (2026-12-12)", that section wins._
 
-## Status (2026-12-09)
+## Status (2026-12-12)
 
-**All planned features are built.** Build Order 1-12 and Planned features 1-6 are done; only live FX (13) is open.
-Latest commits (2026-11-20 to 2026-11-27): live table bills (V9), weighted splits (V10), confirm/dispute (V11),
-soft delete + edit history (V12), `DebtDiagram`, accessibility pass, `AuthDog` and 3D icons on auth screens,
-more specific exception handling, and migration `V13` (drops stale enum checks).
+**All planned features from the 2026-10-29 list are built.** Build Order 1-12 and Planned features 1-6 are done; only live FX (13) is open.
 
-- **Schema**: Flyway V1-V13. **Tests**: about 198 backend `@Test`s across 19 classes, about 53 frontend Vitest tests across 7 files (counted, not re-run today).
-- **In progress (uncommitted)**: a 15-second in-memory cache of the logged-in user (`AuthenticatedUserCache`, `AppUserDetailsService`, `User` evicts on update/remove after commit) plus Hibernate batch settings (`default_batch_fetch_size`, JDBC batching) in `application.yml`. Aim: fewer round trips to the remote Neon database. Needs tests (cache expiry and eviction on password reset or log-out-everywhere) and a run of the full suite before commit. Multi-instance caveat: another instance's change is seen only after the TTL.
-- **Manual testing still owed**: two-browser run of live table bills; screen-reader and phone check of the accessibility pass.
-- **Next**: finish and commit the cache work, then deploy (Render + Neon), then frontend component tests, then visual redesign. FX conversion stays parked.
+**Added since 2026-12-09**
+- **Join by link or QR code** (migration `V14`, `group_invites`): a member shares `/join/{token}` from the group page ("Invite link / QR"). The link lasts 7 days and can be replaced. Someone without an account signs up, confirms the emailed code, and lands back on the invitation to accept. Public preview at `GET /api/invites/{token}`; accepting needs a login.
+- **Invitations in notifications** (migration `V15`, `GROUP_INVITE`): a logged-in person who opens the link but isn't a member gets the invitation kept in their bell until they accept. Tapping it opens the invitation.
+- **Fix**: logged-out visitors were bounced to `/login` before the invite was remembered, so the invitation was lost after sign-up. The join page no longer redirects and saves the token first.
+- **Phone polish** (Option 1, responsive web): 16px fields on phones (no iPhone zoom), 44px touch fields, a larger tap area on text-only buttons, browser theme colour. `crypto.randomUUID` replaced by `lib/draftId.ts` (it crashes over plain http).
+- **Android app shell** (Capacitor, `frontend/android/`): wraps the web app in a WebView. Not built yet: no Android SDK on this machine. Native share sheet for the invite link. Setup is in the README.
+- **`start-wifi.ps1`**: runs backend and site so phones on the same Wi-Fi can open `http://<PC IP>:3000`. Sets `AUTH_COOKIE_SECURE=false` and the CORS origin for that run only.
+- Separate trip-calculation test (`ExpenseServiceTripExampleTest`): six people, seven expenses, balances and settlements checked.
+- **Schema**: Flyway V1-V15. **Tests**: 208 backend, 57 frontend (all passing on 2026-12-11).
+
+**Blocked / waiting**
+- **Deploy.** Render asks for a card ($1 check, refunded). Chosen route: **Azure for Students** ($100 credit, no card), waiting on the university to fix student-email access. Render stays the fallback. Brevo (SMTP port 2525) is needed for sign-up emails on Render's free tier, since it blocks Gmail's port.
+- **Until then**: only people on the same Wi-Fi can use it. Invite links open in the browser, not the app.
+
+**Not done**
+- Real-phone check of every screen (login, groups, group tabs, add expense, invite) and of the invitation notification with a second phone.
+- PWA (manifest, icons, install prompt): best after deploy, since it needs https.
+- Android APK: needs Android Studio, then the https site URL in `CAPACITOR_SERVER_URL`, then app links so a scanned QR opens the app.
+
+**Next, in order**
+1. Deploy online (Azure for Students, else Render).
+2. **Shared-living modules** (idea from 2026-12-12; see "Planned features, round 2" below).
+3. PWA, then Android build if wanted.
+4. Frontend component tests; visual redesign.
 
 ## Current State
 
@@ -28,7 +45,7 @@ more specific exception handling, and migration `V13` (drops stale enum checks).
 - **Settle-up digest**: a daily cron (`SETTLE_UP_DIGEST_CRON`) nudges debtors in groups idle for `SETTLE_UP_DIGEST_STALE_AFTER_DAYS`, at most once per idle period
 - **Notifications**: REST list, unread count and mark-read, plus SSE push (`GET /notifications/stream`)
 - **Activity feed** per group, and user search for invites
-- **Schema**: Flyway migrations (V1–V13 as of 2026-12-09), Hibernate `ddl-auto: validate`
+- **Schema**: Flyway migrations (V1–V15 as of 2026-12-12), Hibernate `ddl-auto: validate`
 - **Tests**: 71 tests, none needing a database: `ExpenseService` (20), `CookieAuthWebTest` (13, a `@WebMvcTest` slice for cookies and CSRF), `RecurringExpenseService` (12), `ExpenseReceiptService` (11), `RateLimitFilter` (11), `SettleUpDigestService` (4)
 
 ### Frontend (Next.js)
@@ -106,10 +123,11 @@ To do (needs email; decided: Gmail SMTP with an app password, Mailpit for local 
 
 ## Next up
 
-1. **Deploy** to Render + Neon (README > Deploying)
-2. **Phase 3, UI**: accessibility and mobile pass started 2026-11-21 (contrast tokens, dialog focus, labels, touch targets; see git log). Still to do: visual redesign, screen-reader and phone testing in a real browser
-3. **Frontend component tests** (jsdom + React Testing Library), starting with `AddExpenseForm` and `ItemizedExpenseEntry`
-4. ~~**Step 0**~~: done (no rename, LKR default)
+1. **Deploy** (Azure for Students, else Render + Neon; README > Deploying). Waiting on student-email access.
+2. **Shared-living modules**: see below.
+3. **Phone**: real-device checks, then PWA, then the Android build.
+4. **Frontend component tests** (jsdom + React Testing Library), starting with `AddExpenseForm` and `ItemizedExpenseEntry`
+5. ~~**Step 0**~~: done (no rename, LKR default)
 
 ---
 
@@ -127,3 +145,23 @@ Agreed 2026-10-29. Build in this order, and only after the current work is finis
 | 4 | ~~**Confirm or dispute an expense**~~ (built: per-share status on `expense_shares`, migration `V11`; disputed shares are excluded from balances) | Participants mark an expense "looks right" or "dispute". Disputed amounts show as pending and are excluded from (or flagged in) balances and settle-up suggestions. Touches `ExpenseService.computeBalances`; needs a migration and tests. | M |
 | 5 | ~~**Edit history and undo**~~ (built: soft delete + `expense_history`, migration `V12`; restores deleted expenses, edits are logged but not reverted) | Record who changed what on each expense; restore deleted expenses. Needs an audit table (migration) and soft delete, and balances must ignore deleted rows. | M |
 | 6 | ~~**Password reset**~~ | Done in the Security phase: emailed reset code, all sessions revoked on reset. | — |
+
+---
+
+## Planned features, round 2: shared living (agreed 2026-12-12)
+
+Goal: answer "who owes what" **and** "whose turn is it", for any kind of group. Keep one app and one database; everything hangs off the group. Keep the name (no rename). No rebuild: the existing Spring Boot + Next.js app is the base.
+
+**Already covered:** expense splitting and settlements, receipts, recurring bills, notifications, activity feed, spending charts, invitations.
+
+**Build order** (after deploy):
+
+| # | Feature | What it involves | Effort |
+|---|---|---|---|
+| 1 | **Group types** | `Household`, `Travel`, `Friends` (default; existing groups become Friends). The type decides which tabs show. Needs a column on `groups` (migration) and a type picker on create. Do this first: the next two depend on it. | S |
+| 2 | **Shared shopping lists** | Items with quantity, who will buy, mark bought; "turn into expense" prefills the add-expense form. Household and Travel. | M |
+| 3 | **Chores** | Assign, due date, repeat (daily/weekly), mark done, pending vs done per person, rotation. Household. Reuse the recurring scheduler. | M |
+| 4 | **Dashboard** | "Needs attention" per group: pending chores, unpaid bills, open settlements. | S–M |
+| 5 | **Travel extras** | Itinerary, packing list (optional). | S–M |
+
+Tab matrix: Expenses, Settle and Activity for every type; Chores, Shopping and Recurring bills for Household; Shopping and Itinerary for Travel; none of the extras for Friends.
