@@ -65,7 +65,10 @@ public class GroupDtos {
             Instant createdAt,
             Currency currency,
             String currencySymbol,
-            GroupType groupType
+            GroupType groupType,
+            /** The caller's net position in this group: positive = owed, negative = owes. */
+            java.math.BigDecimal yourBalance,
+            List<String> memberNames
     ) {}
 
     /** The shareable join link for a group. {@code token} goes in the URL: /join/{token}. */

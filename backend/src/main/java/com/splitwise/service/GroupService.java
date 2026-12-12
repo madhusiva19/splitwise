@@ -87,16 +87,28 @@ public class GroupService {
     public List<GroupSummaryResponse> listMyGroups(String userId) {
         return groupMemberRepository.findByUserId(userId).stream()
                 .map(GroupMember::getGroup)
-                .map(group -> new GroupSummaryResponse(
-                        group.getId(),
-                        group.getName(),
-                        groupMemberRepository.findByGroupId(group.getId()).size(),
-                        group.getCreatedAt(),
-                        group.getCurrency(),
-                        group.getCurrency().getSymbol(),
-                        group.getGroupType()
-                ))
+                .map(group -> toSummary(group, userId))
                 .toList();
+    }
+
+    private GroupSummaryResponse toSummary(Group group, String userId) {
+        List<GroupMember> members = groupMemberRepository.findByGroupId(group.getId());
+        BigDecimal yourBalance = expenseService.getGroupBalances(group.getId()).stream()
+                .filter(b -> b.userId().equals(userId))
+                .map(BalanceResponse::netBalance)
+                .findFirst()
+                .orElse(BigDecimal.ZERO);
+        return new GroupSummaryResponse(
+                group.getId(),
+                group.getName(),
+                members.size(),
+                group.getCreatedAt(),
+                group.getCurrency(),
+                group.getCurrency().getSymbol(),
+                group.getGroupType(),
+                yourBalance,
+                members.stream().map(m -> m.getUser().getName()).toList()
+        );
     }
 
     @Transactional(readOnly = true)
