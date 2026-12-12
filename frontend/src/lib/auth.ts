@@ -29,6 +29,15 @@ export async function getCurrentUser(): Promise<AuthResponse | null> {
   return res.json();
 }
 
+// Like getCurrentUser, but a visitor who isn't logged in is not sent to /login. For pages open
+// to everyone, such as the invite page.
+export async function peekCurrentUser(): Promise<AuthResponse | null> {
+  const res = await authedFetch("/users/me", {}, false);
+  if (res.status === 401) return null;
+  if (!res.ok) throw new Error("Couldn't load your account — please try again");
+  return res.json();
+}
+
 // Ends every session for this account (all browsers and devices, including this one) and
 // sends the user to /login. Unlike logout(), a failure is reported, since the user is relying
 // on the other devices really being signed out.

@@ -145,6 +145,17 @@ describe("authedFetch on 401", () => {
     expect(callsTo("/groups")).toHaveLength(2);
   });
 
+  it("stays on the page when redirect is off (pages that are open to visitors)", async () => {
+    fetchMock.mockImplementation(async (url: string) =>
+      url === `${BASE}/auth/refresh` ? json({ message: "none" }, 401) : json({ message: "Authentication required" }, 401)
+    );
+
+    const res = await authedFetch("/users/me", {}, false);
+
+    expect(res.status).toBe(401);
+    expect(location.href).toBe("/");
+  });
+
   it("recovers without a redirect when another tab already rotated the cookies", async () => {
     // This tab's refresh loses the race (its refresh cookie was just rotated away), but the other
     // tab's new access cookie is already set, so the retry succeeds.

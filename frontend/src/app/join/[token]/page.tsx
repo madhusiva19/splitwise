@@ -6,7 +6,7 @@ import Link from "next/link";
 import AuthCard from "@/components/AuthCard";
 import Button from "@/components/Button";
 import ErrorBanner from "@/components/ErrorBanner";
-import { getCurrentUser } from "@/lib/auth";
+import { peekCurrentUser } from "@/lib/auth";
 import {
   InvitePreview,
   acceptInvite,
@@ -31,10 +31,12 @@ export default function JoinPage() {
     let cancelled = false;
     (async () => {
       try {
-        const me = await getCurrentUser();
+        // Remember the invite before anything else, so signing up or logging in returns here.
+        savePendingInvite(token);
+        const me = await peekCurrentUser();
         if (cancelled) return;
         setSignedIn(me !== null);
-        if (me === null) savePendingInvite(token);
+        if (me !== null) clearPendingInvite(); // already signed in: nothing to wait for
         const p = await previewInvite(token);
         if (!cancelled) setPreview(p);
       } catch (err) {

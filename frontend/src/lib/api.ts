@@ -51,7 +51,9 @@ function redirectToLogin(): void {
 // the raw Response so non-JSON callers (receipt images, the SSE stream, multipart uploads)
 // can use it too. Auth endpoints themselves are never retried — a 401 from /auth/login just
 // means wrong credentials.
-export async function authedFetch(path: string, init: RequestInit = {}): Promise<Response> {
+// Pages that are fine for visitors who aren't logged in (the invite page) pass redirect=false,
+// so a 401 comes back as a normal response instead of bouncing them to /login.
+export async function authedFetch(path: string, init: RequestInit = {}, redirect = true): Promise<Response> {
   const send = () => fetch(`${API_BASE_URL}${path}`, withCredentials(init));
 
   let res = await send();
@@ -62,7 +64,7 @@ export async function authedFetch(path: string, init: RequestInit = {}): Promise
   await refreshSession();
   res = await send();
 
-  if (res.status === 401) redirectToLogin();
+  if (res.status === 401 && redirect) redirectToLogin();
   return res;
 }
 
