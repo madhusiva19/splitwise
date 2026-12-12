@@ -1,5 +1,6 @@
 "use client";
 
+import { draftId } from "@/lib/draftId";
 import { useEffect, useState } from "react";
 import { useCurrency } from "@/lib/currency";
 import { computeItemizedShares, ItemizedResult } from "@/lib/itemizedSplit";
@@ -18,7 +19,7 @@ interface ItemizedExpenseEntryProps {
 }
 
 function newItem(): LineItem {
-  return { id: crypto.randomUUID(), label: "", price: "", assignedUserIds: [] };
+  return { id: draftId(), label: "", price: "", assignedUserIds: [] };
 }
 
 export default function ItemizedExpenseEntry({ members, onChange }: ItemizedExpenseEntryProps) {

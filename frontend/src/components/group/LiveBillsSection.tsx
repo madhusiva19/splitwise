@@ -1,5 +1,6 @@
 "use client";
 
+import { draftId } from "@/lib/draftId";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -21,7 +22,7 @@ interface DraftItem {
 }
 
 function newDraftItem(): DraftItem {
-  return { id: crypto.randomUUID(), label: "", price: "" };
+  return { id: draftId(), label: "", price: "" };
 }
 
 const inputClass =
