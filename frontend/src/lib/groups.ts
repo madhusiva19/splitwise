@@ -41,8 +41,11 @@ export function createGroup(name: string, currency: string, groupType: GroupType
   });
 }
 
-export function listGroups(): Promise<GroupSummaryResponse[]> {
-  return apiFetch<GroupSummaryResponse[]>("/groups");
+export async function listGroups(): Promise<GroupSummaryResponse[]> {
+  const groups = await apiFetch<GroupSummaryResponse[]>("/groups");
+  // An older backend may not send the balance or the member names yet: show "settled" and no
+  // avatars rather than crash the home page.
+  return groups.map((g) => ({ ...g, yourBalance: g.yourBalance ?? 0, memberNames: g.memberNames ?? [] }));
 }
 
 export function getGroup(groupId: string): Promise<GroupResponse> {
