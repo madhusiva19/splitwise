@@ -378,6 +378,10 @@ The core flows are complete. See [ROADMAP.md](ROADMAP.md) for what's done, known
 
 ## Android app (Capacitor)
 
+> **Status: set up, not built yet.** The Android project is in place and the web build passes, but
+> no APK has been built or run on a device yet (it needs Android Studio). The steps below are how
+> to do that. Until the site is deployed over https, the app only works on a local network.
+
 `frontend/android/` is a native Android shell around the web app (it loads the site in a WebView,
 so all screens, login cookies and the `/api` proxy work unchanged).
 
