@@ -17,6 +17,8 @@ import com.splitwise.repository.ExpenseHistoryRepository;
 import com.splitwise.repository.ExpenseRepository;
 import com.splitwise.repository.GroupInviteRepository;
 import com.splitwise.repository.ShoppingItemRepository;
+import com.splitwise.repository.ChoreCompletionRepository;
+import com.splitwise.repository.ChoreRepository;
 import com.splitwise.repository.GroupMemberRepository;
 import com.splitwise.repository.GroupRepository;
 import com.splitwise.repository.NotificationRepository;
@@ -56,6 +58,8 @@ public class GroupService {
     private final ExpenseHistoryRepository expenseHistoryRepository;
     private final GroupInviteRepository groupInviteRepository;
     private final ShoppingItemRepository shoppingItemRepository;
+    private final ChoreRepository choreRepository;
+    private final ChoreCompletionRepository choreCompletionRepository;
 
     @Transactional
     public GroupResponse createGroup(String creatorUserId, CreateGroupRequest req) {
@@ -196,6 +200,10 @@ public class GroupService {
         expenseRepository.deleteAll(groupExpenses);
         settlementRepository.deleteAll(settlementRepository.findByGroupId(groupId));
         notificationRepository.deleteAll(notificationRepository.findByGroupId(groupId));
+        var chores = choreRepository.findByGroupId(groupId);
+        choreCompletionRepository.deleteAll(choreCompletionRepository.findByChoreIdIn(
+                chores.stream().map(com.splitwise.entity.Chore::getId).toList()));
+        choreRepository.deleteAll(chores);
         shoppingItemRepository.deleteAll(shoppingItemRepository.findByGroupIdOrderByCreatedAtDesc(groupId));
         groupInviteRepository.deleteAll(groupInviteRepository.findByGroupId(groupId));
         groupMemberRepository.deleteAll(groupMemberRepository.findByGroupId(groupId));
