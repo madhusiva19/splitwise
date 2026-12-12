@@ -12,5 +12,6 @@ public enum NotificationType {
     BILL_STARTED,
     EXPENSE_DISPUTED,
     GROUP_INVITE,
-    SHOPPING_ASSIGNED
+    SHOPPING_ASSIGNED,
+    CHORE_ASSIGNED
 }
