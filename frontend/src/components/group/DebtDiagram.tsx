@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Avatar from "@/components/Avatar";
 import Card from "@/components/Card";
 import SegmentedControl from "@/components/SegmentedControl";
 import { useCurrency } from "@/lib/currency";
@@ -133,12 +134,23 @@ export default function DebtDiagram({ groupId, members, expenses, balances, sugg
 
       <svg
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-        className="h-auto w-full"
+        className="mx-auto hidden h-auto w-full max-w-[440px] sm:block"
         role="img"
         aria-label={`Diagram of who owes whom. ${summary}. The same information is listed below.`}
       >
         <defs>
-          <marker id="debt-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          {/* userSpaceOnUse keeps every arrowhead the same size, however thick its line is. */}
+          <marker
+            id="debt-arrow"
+            viewBox="0 0 10 10"
+            refX="8"
+            refY="5"
+            markerUnits="userSpaceOnUse"
+            markerWidth="12"
+            markerHeight="12"
+            orient="auto-start-reverse"
+            className="text-primary"
+          >
             <path d="M0 0 L10 5 L0 10 z" fill="currentColor" />
           </marker>
         </defs>
@@ -198,7 +210,14 @@ export default function DebtDiagram({ groupId, members, expenses, balances, sugg
               <text x={x} y={y + 4} textAnchor="middle" className="fill-ink font-sans text-[13px] font-bold">
                 {initials(member.name)}
               </text>
-              <text x={x} y={y + NODE_R + 14} textAnchor="middle" className="fill-ink-muted font-sans text-[13px]">
+              {/* The name goes on the outer side of the circle: arrows run towards the middle, so
+                  a name above the top half (or below the bottom half) is never crossed by one. */}
+              <text
+                x={x}
+                y={y < CY - 4 ? y - NODE_R - 7 : y + NODE_R + 14}
+                textAnchor="middle"
+                className="fill-ink-muted font-sans text-[13px]"
+              >
                 {shortName(member.name)}
               </text>
             </g>
@@ -206,23 +225,52 @@ export default function DebtDiagram({ groupId, members, expenses, balances, sugg
         })}
       </svg>
 
-      <p className="mt-1 font-sans text-xs text-ink-muted">
+      <p className="mt-1 hidden font-sans text-xs text-ink-muted sm:block">
         <span className="text-positive">Green</span> is owed money, <span className="text-negative">red</span> owes
         money. An arrow points to who gets paid.
       </p>
 
       {debts.length > 0 && (
-        <ul className="mt-3 space-y-1 border-t border-border pt-3" aria-label="Debts as a list">
-          {debts.map((d) => (
-            <li key={`${d.fromUserId}-${d.toUserId}`} className="font-sans text-sm text-ink">
-              {nameOf(d.fromUserId)} pays {nameOf(d.toUserId)}{" "}
-              <span className="font-semibold tabular-nums">
-                {symbol}
-                {formatAmount(d.amount)}
-              </span>
-            </li>
-          ))}
-        </ul>
+        <>
+          {/* Phones: the diagram is too small to read, so each payment is a card instead. */}
+          <ul className="mt-1 space-y-2 sm:hidden" aria-label="Who pays whom">
+            {debts.map((d) => (
+              <li
+                key={`${d.fromUserId}-${d.toUserId}`}
+                className="flex items-center gap-3 rounded-2xl bg-surface-muted p-3"
+              >
+                <span className="flex shrink-0 items-center">
+                  <Avatar name={nameOf(d.fromUserId)} size="md" />
+                  <span aria-hidden="true" className="px-1 font-sans text-sm text-ink-muted">
+                    →
+                  </span>
+                  <Avatar name={nameOf(d.toUserId)} size="md" />
+                </span>
+                <span className="min-w-0 flex-1 font-sans text-sm text-ink">
+                  <span className="font-semibold">{nameOf(d.fromUserId)}</span> pays{" "}
+                  <span className="font-semibold">{nameOf(d.toUserId)}</span>
+                </span>
+                <span className="shrink-0 font-sans text-sm font-bold tabular-nums text-ink">
+                  {symbol}
+                  {formatAmount(d.amount)}
+                </span>
+              </li>
+            ))}
+          </ul>
+
+          {/* Wider screens: the same information as plain text, under the diagram. */}
+          <ul className="mt-3 hidden space-y-1 border-t border-border pt-3 sm:block" aria-label="Debts as a list">
+            {debts.map((d) => (
+              <li key={`${d.fromUserId}-${d.toUserId}`} className="font-sans text-sm text-ink">
+                {nameOf(d.fromUserId)} pays {nameOf(d.toUserId)}{" "}
+                <span className="font-semibold tabular-nums">
+                  {symbol}
+                  {formatAmount(d.amount)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </Card>
   );
