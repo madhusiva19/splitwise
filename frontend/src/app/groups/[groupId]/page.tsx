@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter, useParams } from "next/navigation";
 import Link from "next/link";
 import PageShell from "@/components/PageShell";
@@ -66,6 +66,14 @@ export default function GroupDetailPage() {
   const [activity, setActivity] = useState<ActivityItem[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("overview");
+  const tabBarRef = useRef<HTMLElement>(null);
+
+  // On a phone not every tab fits: keep the chosen one in view.
+  useEffect(() => {
+    tabBarRef.current
+      ?.querySelector('[aria-current="page"]')
+      ?.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
+  }, [tab, group]);
   const [currentUserId, setCurrentUserId] = useState("");
   // Set by "Add as expense" on the shopping list; the Expenses tab opens its form with it.
   const [expenseDraft, setExpenseDraft] = useState<string | null>(null);
@@ -187,7 +195,8 @@ export default function GroupDetailPage() {
 
       {loadError && <ErrorBanner className="mb-4" message={loadError} />}
 
-      <nav className="-mx-4 mb-6 overflow-x-auto px-4">
+      <div className="relative -mx-4 mb-6">
+      <nav ref={tabBarRef} className="overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <div className="inline-flex gap-1 whitespace-nowrap rounded-full border border-border bg-surface-muted p-1 font-sans text-sm">
           {(["overview", "expenses", "balances", "settle", "recurring", ...(groupFeatures(group.groupType).chores ? ["chores"] : []), ...(groupFeatures(group.groupType).shopping ? ["shopping"] : []), "activity"] as Tab[]).map((t) => (
             <button
@@ -219,6 +228,13 @@ export default function GroupDetailPage() {
           ))}
         </div>
       </nav>
+      {/* Fades the right edge on phones, so it is clear that more tabs are off-screen. */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-y-0 right-0 w-10 sm:hidden"
+        style={{ background: "linear-gradient(to left, rgb(var(--color-bg)), rgb(var(--color-bg) / 0))" }}
+      />
+      </div>
 
       {tab === "overview" && (
         <OverviewTab
