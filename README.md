@@ -9,6 +9,17 @@ Track shared expenses in a group, see who owes whom, and settle up in as few pay
 - Frontend: Next.js 14 (App Router), React 18, TypeScript, Tailwind CSS, Recharts
 - Tests: JUnit 5, Mockito, AssertJ (backend); Vitest (frontend)
 
+## Screenshots
+
+Taken from a local build with sample data.
+
+<p>
+  <img src="docs/screenshots/home-mobile.png" alt="Home: overall balance and your groups" width="260">
+  <img src="docs/screenshots/overview-mobile.png" alt="Group overview: balance and what needs attention" width="260">
+</p>
+
+<img src="docs/screenshots/home-desktop-dark.png" alt="Home on a wide screen, dark mode" width="640">
+
 ## Features
 
 **Auth**
@@ -367,3 +378,7 @@ so all screens, login cookies and the `/api` proxy work unchanged).
    - Emulator: works as is (`http://10.0.2.2:3000` reaches this computer).
    - Real phone on the same Wi-Fi: set `CAPACITOR_SERVER_URL=http://<this PC's LAN IP>:3000` before `android:sync`.
    - Released app: set `CAPACITOR_SERVER_URL` to the deployed https site, then sync and build a signed APK/AAB.
+
+## License
+
+[MIT](LICENSE)
