@@ -15,6 +15,7 @@ import SettleTab from "@/components/group/SettleTab";
 import RecurringTab from "@/components/group/RecurringTab";
 import ShoppingTab from "@/components/group/ShoppingTab";
 import ChoresTab from "@/components/group/ChoresTab";
+import OverviewTab from "@/components/group/OverviewTab";
 import { groupFeatures } from "@/lib/groupTypes";
 import { getGroup, GroupResponse } from "@/lib/groups";
 import { getCurrentUser } from "@/lib/auth";
@@ -38,6 +39,7 @@ import {
 import { getGroupActivity, ActivityItem } from "@/lib/activity";
 
 const TAB_ICONS: Record<string, Icon3DName> = {
+  overview: "bell",
   expenses: "receipt",
   balances: "pie",
   settle: "coin",
@@ -47,7 +49,7 @@ const TAB_ICONS: Record<string, Icon3DName> = {
   activity: "clock",
 };
 
-type Tab = "expenses" | "balances" | "settle" | "recurring" | "chores" | "shopping" | "activity";
+type Tab = "overview" | "expenses" | "balances" | "settle" | "recurring" | "chores" | "shopping" | "activity";
 
 export default function GroupDetailPage() {
   const router = useRouter();
@@ -63,7 +65,7 @@ export default function GroupDetailPage() {
   const [recurringExpenses, setRecurringExpenses] = useState<RecurringExpenseResponse[] | null>(null);
   const [activity, setActivity] = useState<ActivityItem[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [tab, setTab] = useState<Tab>("expenses");
+  const [tab, setTab] = useState<Tab>("overview");
   const [currentUserId, setCurrentUserId] = useState("");
   // Set by "Add as expense" on the shopping list; the Expenses tab opens its form with it.
   const [expenseDraft, setExpenseDraft] = useState<string | null>(null);
@@ -187,7 +189,7 @@ export default function GroupDetailPage() {
 
       <nav className="-mx-4 mb-6 overflow-x-auto px-4">
         <div className="inline-flex gap-1 whitespace-nowrap rounded-full border border-border bg-surface-muted p-1 font-sans text-sm">
-          {(["expenses", "balances", "settle", "recurring", ...(groupFeatures(group.groupType).chores ? ["chores"] : []), ...(groupFeatures(group.groupType).shopping ? ["shopping"] : []), "activity"] as Tab[]).map((t) => (
+          {(["overview", "expenses", "balances", "settle", "recurring", ...(groupFeatures(group.groupType).chores ? ["chores"] : []), ...(groupFeatures(group.groupType).shopping ? ["shopping"] : []), "activity"] as Tab[]).map((t) => (
             <button
               key={t}
               type="button"
@@ -198,7 +200,9 @@ export default function GroupDetailPage() {
               aria-current={tab === t ? "page" : undefined}
             >
               <Icon3D name={TAB_ICONS[t]} size={20} />
-              {t === "expenses"
+              {t === "overview"
+                ? "Overview"
+                : t === "expenses"
                 ? "Expenses"
                 : t === "balances"
                 ? "Balances"
@@ -215,6 +219,18 @@ export default function GroupDetailPage() {
           ))}
         </div>
       </nav>
+
+      {tab === "overview" && (
+        <OverviewTab
+          group={group}
+          currentUserId={currentUserId}
+          expenses={expenses}
+          balances={balances}
+          settlements={settlements}
+          activity={activity}
+          onOpen={setTab}
+        />
+      )}
 
       {tab === "expenses" && (
         <ExpensesTab
