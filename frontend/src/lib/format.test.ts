@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { formatAmount, formatDay, formatWhen } from "./format";
+import { formatAmount, formatDay, formatWhen, greeting } from "./format";
 
 describe("formatAmount", () => {
   it("groups thousands and keeps two decimals", () => {
@@ -24,5 +24,15 @@ describe("formatWhen / formatDay", () => {
   });
   it("copes with a bad date", () => {
     expect(formatWhen("nonsense", now)).toBe("");
+  });
+});
+
+describe("greeting", () => {
+  const at = (h: number) => greeting(new Date(2026, 11, 12, h, 0));
+  it("follows the hour of the day", () => {
+    expect(at(8)).toBe("Good morning");
+    expect(at(13)).toBe("Good afternoon");
+    expect(at(19)).toBe("Good evening");
+    expect(at(2)).toBe("Good evening");
   });
 });

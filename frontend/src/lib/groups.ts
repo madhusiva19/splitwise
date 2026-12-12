@@ -29,6 +29,9 @@ export interface GroupSummaryResponse {
   currency: string;
   currencySymbol: string;
   groupType: GroupType;
+  /** Your net position in this group: positive = you are owed, negative = you owe. */
+  yourBalance: number;
+  memberNames: string[];
 }
 
 export function createGroup(name: string, currency: string, groupType: GroupType): Promise<GroupResponse> {

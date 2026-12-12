@@ -41,3 +41,17 @@ export function formatDay(iso: string, now: Date = new Date()): string {
     year: d.getFullYear() === now.getFullYear() ? undefined : "numeric",
   });
 }
+
+/** "Good morning" / "Good afternoon" / "Good evening", by the hour of the day. */
+export function greeting(now: Date = new Date()): string {
+  const h = now.getHours();
+  if (h < 5) return "Good evening";
+  if (h < 12) return "Good morning";
+  if (h < 17) return "Good afternoon";
+  return "Good evening";
+}
+
+/** "Saturday, 12 December" */
+export function formatToday(now: Date = new Date()): string {
+  return now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+}
