@@ -1,6 +1,7 @@
 package com.splitwise.dto;
 
 import com.splitwise.entity.Currency;
+import com.splitwise.entity.GroupType;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
@@ -19,7 +20,9 @@ public class GroupDtos {
             @NotBlank String name,
             // Optional — defaults to LKR. Fixed at creation; there's no currency-change endpoint,
             // since existing expenses would already be in the original currency.
-            Currency currency
+            Currency currency,
+            // Optional: defaults to FRIENDS. Fixed at creation.
+            GroupType groupType
     ) {}
 
     public record AddMemberRequest(
@@ -51,6 +54,7 @@ public class GroupDtos {
             Instant createdAt,
             Currency currency,
             String currencySymbol,
+            GroupType groupType,
             List<MemberResponse> members
     ) {}
 
@@ -60,7 +64,8 @@ public class GroupDtos {
             int memberCount,
             Instant createdAt,
             Currency currency,
-            String currencySymbol
+            String currencySymbol,
+            GroupType groupType
     ) {}
 
     /** The shareable join link for a group. {@code token} goes in the URL: /join/{token}. */

@@ -26,6 +26,11 @@ public class Group {
     @Builder.Default
     private Currency currency = Currency.LKR;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "group_type", nullable = false, length = 20)
+    @Builder.Default
+    private GroupType groupType = GroupType.FRIENDS;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "created_by", nullable = false)
     private User createdBy;

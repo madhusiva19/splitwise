@@ -6,6 +6,7 @@ import com.splitwise.entity.Currency;
 import com.splitwise.entity.Expense;
 import com.splitwise.entity.Group;
 import com.splitwise.entity.GroupMember;
+import com.splitwise.entity.GroupType;
 import com.splitwise.entity.NotificationType;
 import com.splitwise.entity.User;
 import com.splitwise.exception.BadRequestException;
@@ -63,6 +64,7 @@ public class GroupService {
                 .name(req.name())
                 .createdBy(creator)
                 .currency(req.currency() != null ? req.currency() : Currency.LKR)
+                .groupType(req.groupType() != null ? req.groupType() : GroupType.FRIENDS)
                 .build();
         group = groupRepository.save(group);
 
@@ -85,7 +87,8 @@ public class GroupService {
                         groupMemberRepository.findByGroupId(group.getId()).size(),
                         group.getCreatedAt(),
                         group.getCurrency(),
-                        group.getCurrency().getSymbol()
+                        group.getCurrency().getSymbol(),
+                        group.getGroupType()
                 ))
                 .toList();
     }
@@ -252,6 +255,7 @@ public class GroupService {
                 group.getCreatedAt(),
                 group.getCurrency(),
                 group.getCurrency().getSymbol(),
+                group.getGroupType(),
                 memberResponses
         );
     }
