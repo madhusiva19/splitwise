@@ -19,7 +19,7 @@ export default function AuthCard({ mode, children }: AuthCardProps) {
         <AuthDog />
         <div className="relative z-10 overflow-hidden rounded-3xl border border-border bg-surface p-8 shadow-card dark:shadow-card-dark">
           <header className="mb-6 text-center">
-            <h1 className="font-sans text-2xl font-extrabold tracking-tight text-ink">
+            <h1 className="font-brand text-3xl font-normal tracking-wide text-ink">
               Splitwise
             </h1>
             <p className="mt-1 font-sans text-sm text-ink-muted">

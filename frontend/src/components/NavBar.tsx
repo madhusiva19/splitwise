@@ -123,7 +123,7 @@ export default function NavBar() {
       <div className="mx-auto flex max-w-2xl items-center lg:max-w-5xl justify-between px-4 py-4">
         <Link
           href="/"
-          className="rounded-full font-sans text-lg font-extrabold tracking-tight text-ink transition-opacity hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          className="rounded-full font-brand text-xl font-normal tracking-wide text-ink transition-opacity hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         >
           Splitwise
         </Link>
