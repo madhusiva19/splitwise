@@ -3,6 +3,7 @@ import { subscribeToSse } from "./sse";
 
 export type NotificationType =
   | "GROUP_INVITE"
+  | "SHOPPING_ASSIGNED"
   | "ADDED_TO_GROUP"
   | "EXPENSE_ADDED"
   | "SETTLEMENT_RECORDED"
