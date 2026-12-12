@@ -10,6 +10,7 @@ import InviteLinkCard from "@/components/InviteLinkCard";
 import Avatar from "@/components/Avatar";
 import SplitWeightsEditor from "@/components/group/SplitWeightsEditor";
 import { GroupResponse, deleteGroup, leaveGroup } from "@/lib/groups";
+import { groupTypeLabel } from "@/lib/groupTypes";
 
 interface GroupHeaderProps {
   groupId: string;
@@ -87,6 +88,7 @@ export default function GroupHeader({ groupId, group, currentUserId, onGroupUpda
         </div>
         {deleteGroupError && <ErrorBanner className="mt-2" message={deleteGroupError} />}
         {leaveGroupError && <ErrorBanner className="mt-2" message={leaveGroupError} />}
+        <p className="mt-1 font-sans text-sm text-ink-muted">{groupTypeLabel(group.groupType)} group</p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {group.members.map((m) => (
             <span

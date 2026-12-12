@@ -13,6 +13,8 @@ import Button from "@/components/Button";
 import { CardListSkeleton } from "@/components/Skeleton";
 import { SUPPORTED_CURRENCIES } from "@/lib/currency";
 import { createGroup, listGroups, GroupSummaryResponse } from "@/lib/groups";
+import SegmentedControl from "@/components/SegmentedControl";
+import { GROUP_TYPES, GroupType, groupTypeHint, groupTypeLabel } from "@/lib/groupTypes";
 import { getCurrentUser } from "@/lib/auth";
 
 export default function HomePage() {
@@ -24,6 +26,7 @@ export default function HomePage() {
   const [showForm, setShowForm] = useState(false);
   const [groupName, setGroupName] = useState("");
   const [groupCurrency, setGroupCurrency] = useState("LKR");
+  const [groupType, setGroupType] = useState<GroupType>("FRIENDS");
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
 
@@ -57,9 +60,10 @@ export default function HomePage() {
     setCreating(true);
 
     try {
-      await createGroup(groupName, groupCurrency);
+      await createGroup(groupName, groupCurrency, groupType);
       setGroupName("");
       setGroupCurrency("LKR");
+      setGroupType("FRIENDS");
       setShowForm(false);
       await refreshGroups();
     } catch (err) {
@@ -102,6 +106,16 @@ export default function HomePage() {
               placeholder="Goa Trip"
               required
             />
+
+            <div>
+              <SegmentedControl
+                label="What is it for?"
+                options={GROUP_TYPES.map((t) => ({ value: t.value, label: t.label }))}
+                value={groupType}
+                onChange={setGroupType}
+              />
+              <p className="mt-1.5 font-sans text-xs text-ink-muted">{groupTypeHint(groupType)}</p>
+            </div>
 
             <label className="block">
               <span className="block font-sans text-sm font-medium text-ink-muted">Currency</span>
@@ -149,7 +163,7 @@ export default function HomePage() {
                   <div className="flex items-center justify-between gap-3">
                     <span className="truncate font-sans text-base font-semibold text-ink">{group.name}</span>
                     <span className="shrink-0 font-sans text-xs text-ink-muted">
-                      {group.memberCount} {group.memberCount === 1 ? "member" : "members"} · {group.currency}
+                      {groupTypeLabel(group.groupType)} · {group.memberCount} {group.memberCount === 1 ? "member" : "members"} · {group.currency}
                     </span>
                   </div>
                 </Card>

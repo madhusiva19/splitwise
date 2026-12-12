@@ -1,4 +1,5 @@
 import { apiFetch, authedFetch } from "./api";
+import type { GroupType } from "./groupTypes";
 
 export interface GroupMember {
   userId: string;
@@ -16,6 +17,7 @@ export interface GroupResponse {
   createdAt: string;
   currency: string;
   currencySymbol: string;
+  groupType: GroupType;
   members: GroupMember[];
 }
 
@@ -26,12 +28,13 @@ export interface GroupSummaryResponse {
   createdAt: string;
   currency: string;
   currencySymbol: string;
+  groupType: GroupType;
 }
 
-export function createGroup(name: string, currency: string): Promise<GroupResponse> {
+export function createGroup(name: string, currency: string, groupType: GroupType): Promise<GroupResponse> {
   return apiFetch<GroupResponse>("/groups", {
     method: "POST",
-    body: JSON.stringify({ name, currency }),
+    body: JSON.stringify({ name, currency, groupType }),
   });
 }
 
